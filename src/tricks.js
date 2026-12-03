@@ -57,9 +57,11 @@ function fovForMatch(m) {
   if (!(dAxis > 0.01)) return m.fov;
   const scale = m.photoScale ?? 1;
   const H = (m.photoHeight ?? 2 * dAxis * Math.tan(THREE.MathUtils.degToRad(m.fov) / 2)) * scale;
-  const W = H * m.aspect;
+  const tilt = THREE.MathUtils.degToRad(m.photoTilt || 0);
+  // a tilted photo is wider than its own width
+  const W = H * (m.aspect * Math.abs(Math.cos(tilt)) + Math.abs(Math.sin(tilt)));
   const halfW = Math.abs(V.dot(camRight)) + W / 2; // camera-space half-width, incl. off-axis offset
-  const fitFov = THREE.MathUtils.radToDeg(2 * Math.atan((halfW * 1.05) / (dAxis * A)));
+  const fitFov = THREE.MathUtils.radToDeg(2 * Math.atan((halfW * 1.12) / (dAxis * A)));
   return Math.max(m.fov, fitFov);
 }
 

@@ -27,14 +27,14 @@ export const TRICKS = [
     year: 1998,
     hubba: 'left',
     enabled: true,
-    // locked in by hand with the match tuner (?tune=1)
+    // solved from points on the stairs and ledges, along with the model
     match: {
-      cameraPos: [-2, 0.3, 13.95],
-      lookAt: [-1.91, 1.71, 0.4],
-      fov: 18.9,
-      photoPos: [-1.755, 0.904, 7.326],
-      photoHeight: 1.792,
-      photoTilt: 1.5,
+      cameraPos: [-2.11, 0.614, 9.351],
+      lookAt: [-2.039, 1.42, 1.393],
+      fov: 31.7,
+      photoPos: [-2.034, 1.505, 0.556],
+      photoHeight: 3.515,
+      photoTilt: 1.65,
       photo: 'assets/photos/koston-bs-noseblunt.jpeg',
       aspect: 0.672,
     },
@@ -50,14 +50,14 @@ export const TRICKS = [
     year: 1994,
     hubba: 'left',
     enabled: true,
-    // locked in by hand with the match tuner (?tune=1)
+    // solved from points on the stairs and ledges, along with the model
     match: {
-      cameraPos: [-1.25, 1.09, 5],
-      lookAt: [-2.199, 1.644, -1.492],
-      fov: 31.8,
-      photoPos: [-1.805, 1.522, 2.04],
-      photoHeight: 1.293,
-      photoTilt: 0,
+      cameraPos: [-1.332, 0.784, 9.473],
+      lookAt: [-2.031, 1.674, 1.554],
+      fov: 26.2,
+      photoPos: [-2.112, 1.778, 0.638],
+      photoHeight: 2.904,
+      photoTilt: 0.45,
       photo: 'assets/photos/shipman-fs-blunt.jpeg',
       aspect: 0.758, // 940x1240 magazine cover scan
     },
@@ -73,15 +73,15 @@ export const TRICKS = [
     year: 1995,
     hubba: 'right',
     enabled: true,
-    // locked in by hand with the match tuner (?tune=1) — fisheye
-    // original, so the center registers and the frame edges drift
+    // solved from points on the stairs and ledges, along with the model. Fisheye
+    // original, so the center lines up and the edges drift
     match: {
-      cameraPos: [5.07, 1.15, 1.72],
-      lookAt: [2.21, 1.628, -1.987],
-      fov: 80,
-      photoPos: [1.667, 1.595, 0.337],
-      photoHeight: 6.285,
-      photoTilt: -4.5,
+      cameraPos: [4.674, 1.88, 2.085],
+      lookAt: [-1.199, 2.31, -3.331],
+      fov: 92.5,
+      photoPos: [2.025, 1.833, -0.299],
+      photoHeight: 5.495,
+      photoTilt: -7.08,
       photo: 'assets/photos/gall-sw-5-0.jpeg',
       aspect: 0.754, // 750x995 magazine cover scan
     },
@@ -97,14 +97,14 @@ export const TRICKS = [
     year: 1997,
     hubba: 'left',
     enabled: true,
-    // locked in by hand with the match tuner (?tune=1)
+    // solved from points on the stairs and ledges, along with the model
     match: {
-      cameraPos: [0.05, 0.39, 7.26],
-      lookAt: [-2.283, 2.108, -1.708],
-      fov: 36.3,
-      photoPos: [-1.658, 1.495, 1.12],
-      photoHeight: 3.196,
-      photoTilt: -5,
+      cameraPos: [-0.094, 0.281, 8.256],
+      lookAt: [-1.746, 1.458, 0.518],
+      fov: 31.0,
+      photoPos: [-1.762, 1.474, 0.446],
+      photoHeight: 3.13,
+      photoTilt: -5.31,
       photo: 'assets/photos/mcbride-fs-smith.jpeg', // note: PNG data inside — browsers don't mind
       aspect: 0.68, // 597x878
     },
@@ -120,14 +120,14 @@ export const TRICKS = [
     year: 1996,
     hubba: 'left', // the flat walkway section, about halfway back
     enabled: true,
-    // locked in by hand with the match tuner (?tune=1)
+    // solved from points on the stairs and ledges, along with the model
     match: {
-      cameraPos: [-4.04, 2.25, 2.62],
-      lookAt: [-1.13, 1.6, -10.284],
-      fov: 24.7,
-      photoPos: [-3.24, 1.864, -0.619],
-      photoHeight: 1.752,
-      photoTilt: -1,
+      cameraPos: [-3.277, 2.421, -0.408],
+      lookAt: [-1.74, 1.459, -8.2],
+      fov: 48.8,
+      photoPos: [-2.006, 1.626, -6.846],
+      photoHeight: 4.195,
+      photoTilt: -0.42,
       photo: 'assets/photos/anderson-5050.jpeg',
       aspect: 0.667, // 1333x2000
     },
@@ -143,14 +143,14 @@ export const TRICKS = [
     year: 2010,
     hubba: 'left', // TBD — confirm from the photo
     enabled: true,
-    // locked in by hand with the match tuner (?tune=1)
+    // solved from points on the stairs and ledges, along with the model
     match: {
-      cameraPos: [-18.45, 10.17, -4.64],
-      lookAt: [-0.282, 2.845, -1.259],
-      fov: 22.1,
-      photoPos: [-4.135, 4.334, -1.304],
-      photoHeight: 4.336,
-      photoTilt: 8.7,
+      cameraPos: [-17.408, 10.394, -11.989],
+      lookAt: [-11.046, 7.74, -7.929],
+      fov: 24.8,
+      photoPos: [-3.265, 4.503, -2.986],
+      photoHeight: 5.473,
+      photoTilt: 0.17,
       photo: 'assets/photos/ramondetta-bs-5050.jpeg',
       aspect: 1.484, // 1015x684 landscape
     },
@@ -166,14 +166,14 @@ export const TRICKS = [
     year: 1991,
     hubba: 'right',
     enabled: true,
-    // locked in by hand with the match tuner (?tune=1)
+    // solved from points on the stairs and ledges, along with the model
     match: {
-      cameraPos: [-0.73, 0.24, 15.15],
-      lookAt: [2.052, 1.409, -2.014],
-      fov: 14.4,
-      photoPos: [0.387, 1.006, 7.988],
-      photoHeight: 2.084,
-      photoTilt: 1.08,
+      cameraPos: [-0.248, 0.649, 12.05],
+      lookAt: [1.112, 1.483, 4.211],
+      fov: 30.0,
+      photoPos: [1.664, 1.813, 1.025],
+      photoHeight: 4.225,
+      photoTilt: 0.95,
       photo: 'assets/photos/speyer-crooked.jpeg', // note: WebP data inside — browsers don't mind
       aspect: 0.656, // 570x869
     },
@@ -189,14 +189,14 @@ export const TRICKS = [
     year: 1999,
     hubba: 'right',
     enabled: true,
-    // locked in by hand with the match tuner (?tune=1)
+    // solved from points on the stairs and ledges, along with the model
     match: {
-      cameraPos: [-2.59, 0.95, 6.29],
-      lookAt: [2.633, 1.528, -1.753],
-      fov: 27.3,
-      photoPos: [2.158, 1.628, -0.811],
-      photoHeight: 3.712,
-      photoTilt: 3.72,
+      cameraPos: [-2.466, 0.998, 5.026],
+      lookAt: [2.337, 1.88, -1.311],
+      fov: 43.7,
+      photoPos: [1.327, 1.708, 0.058],
+      photoHeight: 3.533,
+      photoTilt: 2.41,
       photo: 'assets/photos/kalis-sw-bs-tailslide.png',
       aspect: 0.807, // 721x894
     },
@@ -212,14 +212,14 @@ export const TRICKS = [
     year: 2007,
     hubba: 'right',
     enabled: true,
-    // camera solved from points on the ledge, not hand-tuned yet
+    // solved from points on the stairs and ledges, along with the model
     match: {
-      cameraPos: [-1.256, 1.177, 11.01],
-      lookAt: [0.557, 1.283, 3.219],
-      fov: 27.8,
-      photoPos: [0.103, 1.262, 5.167],
-      photoHeight: 2.319,
-      photoTilt: 1.11,
+      cameraPos: [-1.009, 0.386, 7.987],
+      lookAt: [1.203, 1.269, 0.349],
+      fov: 41.4,
+      photoPos: [1.223, 1.271, 0.286],
+      photoHeight: 4.262,
+      photoTilt: -0.93,
       photo: 'assets/photos/carroll-fs-feeble.jpg',
       aspect: 0.817, // 1400x1714
     },
@@ -235,14 +235,14 @@ export const TRICKS = [
     year: 2007,
     hubba: 'left',
     enabled: true,
-    // camera solved from points on the ledge, not hand-tuned yet
+    // solved from points on the stairs and ledges, along with the model
     match: {
-      cameraPos: [-5.47, 2.044, 6.003],
-      lookAt: [-1.688, 1.495, -1.025],
-      fov: 42.7,
-      photoPos: [-2.836, 1.681, 1.124],
-      photoHeight: 3.396,
-      photoTilt: -1.91,
+      cameraPos: [-6.015, 1.32, 4.726],
+      lookAt: [-1.585, 1.753, -1.921],
+      fov: 51.9,
+      photoPos: [-2.672, 1.666, -0.294],
+      photoHeight: 4.114,
+      photoTilt: -1.92,
       photo: 'assets/photos/craig-sw-fs-blunt.jpg',
       aspect: 0.752, // 1294x1720
     },
@@ -259,14 +259,15 @@ export const TRICKS = [
     sortYear: 1997,
     hubba: 'right',
     enabled: true,
-    // camera solved from points on the ledge, not hand-tuned yet
+    // solved from points on the stairs and ledges, along with the model. Wide lens,
+    // so the center lines up and the edges drift
     match: {
-      cameraPos: [-0.013, 0.966, 2.172],
-      lookAt: [4.419, 2.629, -4.277],
-      fov: 83.0,
-      photoPos: [1.372, 1.418, 0.112],
-      photoHeight: 3.487,
-      photoTilt: 0.53,
+      cameraPos: [0.481, 0.523, 1.084],
+      lookAt: [4.722, 3.497, -5.013],
+      fov: 92.2,
+      photoPos: [1.746, 1.401, -0.606],
+      photoHeight: 3.516,
+      photoTilt: -5.14,
       photo: 'assets/photos/staba-blunt.jpg',
       aspect: 0.713, // 1027x1440
     },

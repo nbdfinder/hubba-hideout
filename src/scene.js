@@ -5,39 +5,46 @@
 //   - Stairs ascend toward -Z. Ground level (lower plaza) is y = 0.
 //   - Facing the stairs: LEFT hubba is -X (Koston), RIGHT hubba is +X (Kalis).
 //
-// All dimensions in meters, reconstructed from reference photos.
-// Tweak the constants in MEASURE to adjust proportions.
+// All dimensions in meters. The stairs, ledges and bridge walls were solved from
+// twelve photos together (the eleven tricks plus a straight-on shot), taking the
+// ledge's front corner as 1.32 m high. The cameras in data/tricks.js come from the
+// same solve, so changing these numbers means redoing those.
 
 import * as THREE from 'three';
 
 export const MEASURE = {
   // Stairs (both sets are "oversized" 6-stair sets)
-  STEP_RISE: 0.19,
-  STEP_RUN: 0.47,
+  STEP_RISE: 0.183,
+  STEP_RUN: 0.486,
   STEP_COUNT: 6,
-  STAIR_WIDTH: 3.66,
+  STAIR_WIDTH: 4.06,        // between the two ledge caps
 
   // Hubba ledges (lower set — the famous ones). The top surface is a single
-  // unbroken downward angle from the parapet junction to the front face —
+  // unbroken downward angle from the bridge wall to the front face —
   // it never levels off.
   // Cross-section is an upside-down L: the outer face is one flush vertical
   // plane; the cap overhangs INWARD over the stairs/walkway side.
-  LEDGE_THICKNESS: 0.5,     // full width of the cap (the ledge top surface)
-  LEDGE_WALL_T: 0.35,       // the narrower wall below the cap
-  LEDGE_CAP_H: 0.3,         // vertical height of the cap band
-  LEDGE_FRONT_OVERHANG: 0.85, // how far the block protrudes past the bottom step
+  LEDGE_THICKNESS: 0.52,    // full width of the cap (the ledge top surface)
+  LEDGE_WALL_T: 0.42,       // the narrower wall below the cap
+  LEDGE_CAP_H: 0.267,       // height of the cap band, from the top of the slope on
+  LEDGE_CAP_FRONT: 0.333,   // the band gets deeper toward the front face
+  LEDGE_FRONT_OVERHANG: 0.2, // how far the block sticks out past the bottom step
+  LEDGE_TOP_Z: -3.0,        // where the slope meets the level bridge wall
   BLOCK_TOP_Y: 1.32,        // height of the ledge's front top corner above lower plaza
+  BLOCK_JOG: 0.13,          // the front block is this much wider on the outside...
+  BLOCK_LEN: 0.66,          // ...for this far back from its front face
   LEDGE_BACK_EXTEND: 0.68,  // how far the upper ledges continue past their top step
-  PARAPET_HEIGHT: 0.75,     // walkway side walls — ledge tops meet these flush
+  PARAPET_HEIGHT: 1.152,    // walkway side walls — ledge tops meet these flush
 
   // Upper (second) stair set ledges — rise straight out of the parapets
-  LEDGE_B_TOP_END: 0.6,     // above upper walkway at its top end
+  LEDGE_B_TOP_END: 0.95,    // above upper walkway at its top end
 
   // Site layout
-  LANDING_DEPTH: 13.0,      // the walkway between the two stair sets (it's a bridge)
+  LANDING_DEPTH: 20.93,     // the walkway between the two stair sets (it's a bridge)
   PLAZA_DEPTH: 14,          // brick plaza in front of the stairs
   PLAZA_WIDTH: 22,
-  UPPER_DEPTH: 10,          // walkway on top of the second set
+  CURB_H: 0.515,            // low wall around the plaza
+  UPPER_DEPTH: 7,           // walkway on top of the second set
 
   // The walkway is a pedestrian bridge — a road passes beneath it
   ROAD_Y: -3.2,             // road surface below plaza level
@@ -46,8 +53,8 @@ export const MEASURE = {
 };
 
 const M = MEASURE;
-const STAIR_RISE_TOTAL = M.STEP_RISE * M.STEP_COUNT;   // 1.14
-const STAIR_RUN_TOTAL = M.STEP_RUN * M.STEP_COUNT;     // 2.82
+const STAIR_RISE_TOTAL = M.STEP_RISE * M.STEP_COUNT;   // 1.10
+const STAIR_RUN_TOTAL = M.STEP_RUN * M.STEP_COUNT;     // 2.92
 
 // Derived z positions (front of bottom step of lower stairs = z 0)
 const Z_STAIRS_A_TOP = -STAIR_RUN_TOTAL;
@@ -293,6 +300,8 @@ function buildLedge(mat, {
   landingY,      // absolute y of the ground at the back end
   xOuterEdge,    // world x of the flush outer face
   side,          // -1 = left of stairs, +1 = right
+  capFront = M.LEDGE_CAP_H, // height of the cap band at the front face
+  jog = 0,       // extra width on the outside of the front block
 }) {
   const len = zFront - zBackEnd;
   const capH = M.LEDGE_CAP_H;
@@ -301,7 +310,7 @@ function buildLedge(mat, {
   // wall: full profile minus the top cap band
   const wall = new THREE.Shape();
   wall.moveTo(0, baseY);
-  wall.lineTo(0, blockTopY - capH);
+  wall.lineTo(0, blockTopY - capFront);
   wall.lineTo(len, topEndY - capH);
   wall.lineTo(len, landingY);
   wall.lineTo(len, baseY); // buried below landing — hidden
@@ -309,23 +318,32 @@ function buildLedge(mat, {
 
   // cap: the top band, same slope — one continuous line, no level-off
   const cap = new THREE.Shape();
-  cap.moveTo(0, blockTopY - capH);
+  cap.moveTo(0, blockTopY - capFront);
   cap.lineTo(0, blockTopY);
   cap.lineTo(len, topEndY);
   cap.lineTo(len, topEndY - capH);
-  cap.lineTo(0, blockTopY - capH);
+  cap.lineTo(0, blockTopY - capFront);
 
-  for (const [shape, depth] of [
-    [wall, M.LEDGE_WALL_T],
-    [cap, M.LEDGE_THICKNESS],
-  ]) {
+  const parts = [
+    [wall, M.LEDGE_WALL_T, 0],
+    [cap, M.LEDGE_THICKNESS, 0],
+  ];
+  if (jog) {
+    const wide = new THREE.Shape(), l = M.BLOCK_LEN;
+    wide.moveTo(0, baseY);
+    wide.lineTo(0, blockTopY);
+    wide.lineTo(l, blockTopY + (topEndY - blockTopY) * l / len);
+    wide.lineTo(l, baseY);
+    parts.push([wide, jog, jog]);
+  }
+  for (const [shape, depth, out] of parts) {
     const geo = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: false });
     const mesh = new THREE.Mesh(geo, mat);
     mesh.castShadow = mesh.receiveShadow = true;
     // local +X (profile run) → world -Z ; local +Z (thickness) → world +X.
     // Extrusion grows toward +X: align every piece's outer face flush.
     mesh.rotation.y = Math.PI / 2;
-    mesh.position.set(side < 0 ? xOuterEdge : xOuterEdge - depth, 0, zFront);
+    mesh.position.set(side < 0 ? xOuterEdge - out : xOuterEdge + out - depth, 0, zFront);
     group.add(mesh);
   }
   return group;
@@ -829,10 +847,10 @@ function buildSurroundings({ zAbutFront, zAbutBack, stepMats, deckMat, wallMat, 
       const [x0, x1] = [s * a, s * b].sort((p, q) => p - q);
       g.add(block(soil, x0, x1, y - t, y, z0, z1, 3), buildBed(x0, x1, y, z0, z1, o));
     };
-    bed(edge + 0.02, 34, 0.1, zAbutFront + 0.45, 0.5, {
+    bed(edge + 0.02, 34, 0.1, zAbutFront + 0.45, -0.2, {
       seed: 80 + s, shrubs: [[s * 9.6, -1.2, 0.8], [s * 11.6, -0.6, 0.7], [s * 13.4, -1.8, 1], [s * 16, -0.8, 0.9], [s * 19, -1.6, 1.1], [s * 23, -1, 1.2]],
     });
-    bed(9.72, 34, 0.3, 0.52, 13, {
+    bed(9.72, 34, 0.3, -0.2, 13, {
       seed: 82 + s, per: 5, shrubs: [[s * 11, 2.2, 0.8], [s * 12.4, 5, 0.9], [s * 11.2, 8, 0.75], [s * 14.5, 3.4, 1.1], [s * 15.5, 7.5, 1.2], [s * 19, 5, 1.3]],
     });
     const shrubs = [], rng = mulberry32(90 + s);
@@ -862,7 +880,7 @@ function buildSurroundings({ zAbutFront, zAbutBack, stepMats, deckMat, wallMat, 
     g.add(buildHedge(p0, p1, Y_PODIUM, Y_PODIUM + 1.15, Z_PODIUM - 1.9, Z_PODIUM - 0.6, { seed: 100 + s, per: 12, size: 0.6 }));
   }
   // clipped hedge behind the low wall, left of the Koston ledge
-  g.add(buildHedge(-9.2, -3.3, 0.1, 1.12, -0.95, 0.35, { seed: 102, per: 34, size: 0.34, shadow: true }));
+  g.add(buildHedge(-9.2, -3.3, 0.1, 1.12, -1.6, -0.3, { seed: 102, per: 34, size: 0.34, shadow: true }));
 
   /* third flight, up to the podium */
   const n = 17, run = 0.36, rise = (Y_PODIUM - Y_UPPER) / n;
@@ -895,13 +913,14 @@ function buildSurroundings({ zAbutFront, zAbutBack, stepMats, deckMat, wallMat, 
   g.add(buildLatticeTower(), buildCity());
 
   /* trees: dark bushy ones on the podium, poplars along the street and up the bank */
-  for (const [x, z, height, foliage] of [[-4.9, -32.6, 5, 1.9], [4.9, -32.6, 5.2, 2], [-9.4, -33, 5.4, 2], [9.6, -33, 5, 1.9], [-15, -34, 5.6, 2.1], [15, -34, 5.6, 2.1], [-22, -34, 6, 2.2], [23, -34, 6, 2.2]]) {
+  const zp = Z_PODIUM - 2, zb = Z_LANDING_BACK - 1;
+  for (const [x, z, height, foliage] of [[-4.9, zp, 5, 1.9], [4.9, zp, 5.2, 2], [-9.4, zp - 0.4, 5.4, 2], [9.6, zp - 0.4, 5, 1.9], [-15, zp - 1.4, 5.6, 2.1], [15, zp - 1.4, 5.6, 2.1], [-22, zp - 1.4, 6, 2.2], [23, zp - 1.4, 6, 2.2]]) {
     g.add(buildTree(x, Y_PODIUM, z, { height, foliage, tint: 0x5c7742 }));
   }
   const L = Y_LANDING;
   g.add(buildPoplars([
-    [12.4, L, -16.4, 13.5, 1.3], [15.4, L, -17.6, 15, 1.4], [18.6, L, -16.6, 14, 1.3], [22.4, L, -18, 15.5, 1.5], [26.6, L, -16.8, 14.5, 1.4], [31, L, -17.6, 15, 1.5],
-    [-13, L, -17, 14, 1.3], [-16.2, L, -18.2, 15.4, 1.4], [-20, L, -16.8, 14, 1.3], [-24.4, L, -18, 15, 1.5], [-29, L, -17, 14.5, 1.4], [-34, L, -18, 15, 1.5],
+    [12.4, L, zb + 0.6, 13.5, 1.3], [15.4, L, zb - 0.6, 15, 1.4], [18.6, L, zb + 0.4, 14, 1.3], [22.4, L, zb - 1, 15.5, 1.5], [26.6, L, zb + 0.2, 14.5, 1.4], [31, L, zb - 0.6, 15, 1.5],
+    [-13, L, zb, 14, 1.3], [-16.2, L, zb - 1.2, 15.4, 1.4], [-20, L, zb + 0.2, 14, 1.3], [-24.4, L, zb - 1, 15, 1.5], [-29, L, zb, 14.5, 1.4], [-34, L, zb - 1, 15, 1.5],
     [13.2, 0.1, -2.4, 13, 1.2], [17, 0.1, -2, 14, 1.3], [21.4, 0.1, -2.6, 13.4, 1.3], [26, 0.1, -2, 14.2, 1.4],
     [-25, 0.1, -1.4, 13.6, 1.3], [-29.6, 0.1, -2.2, 14, 1.4],
     [-15.4, 0.3, 5.2, 13, 1.2], [-18.6, 0.3, 8, 14, 1.3], [-23, 0.3, 6, 13.6, 1.3], [16.4, 0.3, 6.4, 13.4, 1.2], [20.4, 0.3, 8.6, 14, 1.3], [25, 0.3, 6, 13.6, 1.3],
@@ -921,7 +940,7 @@ function buildSurroundings({ zAbutFront, zAbutBack, stepMats, deckMat, wallMat, 
   const litter = new THREE.InstancedMesh(new THREE.CircleGeometry(0.04, 5), new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), N);
   for (let i = 0; i < N; i++) {
     const s = rng() < 0.5 ? -1 : 1, open = rng() < 0.35, d = rng() * rng() * 1.4;
-    const [x, z] = open ? [(rng() - 0.5) * 18, 1.2 + rng() * 10] : rng() < 0.5 ? [s * (2.5 + rng() * 6.7), 0.95 + d] : [s * (9.25 - d), 1 + rng() * 10];
+    const [x, z] = open ? [(rng() - 0.5) * 18, 1.2 + rng() * 10] : rng() < 0.5 ? [s * (2.8 + rng() * 6.4), 0.28 + d] : [s * (9.25 - d), 1 + rng() * 10];
     o.position.set(x, 0.012 + rng() * 0.01, z);
     o.rotation.set(-Math.PI / 2 + (rng() - 0.5) * 0.4, 0, rng() * 6);
     o.scale.set(1, 0.55, 1);
@@ -986,7 +1005,7 @@ export function buildScene() {
   const parapetTex = makeConcreteTexture({
     base: [222, 217, 207], speckle: 6000, stains: 14, drips: 6, cracks: 2, seed: 5,
   });
-  parapetTex.repeat.set(12, 1);
+  parapetTex.repeat.set(20, 1);
   const parapetMat = new THREE.MeshStandardMaterial({ map: parapetTex, roughness: 0.9 });
 
   const brickTex = makeBrickTexture();
@@ -1085,30 +1104,31 @@ export function buildScene() {
   landing.receiveShadow = landing.castShadow = true;
   scene.add(landing);
 
+  const wallLen = M.LEDGE_TOP_Z - Z_LANDING_BACK, wallZ = (M.LEDGE_TOP_Z + Z_LANDING_BACK) / 2;
   for (const side of [-1, 1]) {
     // same upside-down-L cross-section as the ledges: flush outer face,
     // cap overhanging inward over the deck
     const wallH = M.PARAPET_HEIGHT - M.LEDGE_CAP_H;
     const pWall = new THREE.Mesh(
-      new THREE.BoxGeometry(M.LEDGE_WALL_T, wallH, M.LANDING_DEPTH),
+      new THREE.BoxGeometry(M.LEDGE_WALL_T, wallH, wallLen),
       parapetMat
     );
     pWall.position.set(
       side * (halfW + M.LEDGE_THICKNESS - M.LEDGE_WALL_T / 2),
       Y_LANDING + wallH / 2,
-      Z_STAIRS_A_TOP - M.LANDING_DEPTH / 2
+      wallZ
     );
     pWall.castShadow = pWall.receiveShadow = true;
     scene.add(pWall);
 
     const pCap = new THREE.Mesh(
-      new THREE.BoxGeometry(M.LEDGE_THICKNESS, M.LEDGE_CAP_H, M.LANDING_DEPTH),
+      new THREE.BoxGeometry(M.LEDGE_THICKNESS, M.LEDGE_CAP_H, wallLen),
       parapetMat
     );
     pCap.position.set(
       side * (halfW + M.LEDGE_THICKNESS / 2),
       Y_LANDING + wallH + M.LEDGE_CAP_H / 2,
-      Z_STAIRS_A_TOP - M.LANDING_DEPTH / 2
+      wallZ
     );
     pCap.castShadow = pCap.receiveShadow = true;
     scene.add(pCap);
@@ -1133,8 +1153,10 @@ export function buildScene() {
       baseY: 0,
       blockTopY: M.BLOCK_TOP_Y,
       topEndY: Y_LANDING + M.PARAPET_HEIGHT, // meets the parapet dead flush
-      zBackEnd: Z_STAIRS_A_TOP,
+      zBackEnd: M.LEDGE_TOP_Z,
       landingY: Y_LANDING,
+      capFront: M.LEDGE_CAP_FRONT,
+      jog: M.BLOCK_JOG,
       xOuterEdge: side * (halfW + M.LEDGE_THICKNESS),
       side,
     }));
@@ -1171,9 +1193,9 @@ export function buildScene() {
     // continuous curb around the brick plaza: one run along the side edge,
     // a hard 90° corner, then straight along the back edge into the hubba
     // block's front corner
-    const CURB_H = 0.5, CURB_W = 0.4;
+    const CURB_H = M.CURB_H, CURB_W = 0.4;
     const curbX = M.PLAZA_WIDTH / 2 - 1.5;   // side run centerline
-    const curbZ = 0.7;                        // back run centerline
+    const curbZ = M.LEDGE_FRONT_OVERHANG - 0.21; // back run centerline, flush with the block
 
     const sideRun = new THREE.Mesh(
       new THREE.BoxGeometry(CURB_W, CURB_H, 11 - (curbZ - CURB_W / 2)),
@@ -1194,12 +1216,12 @@ export function buildScene() {
     scene.add(backRun);
   }
 
-  /* Trees — tall eucalyptus flanking (pushed out so they don't overhang
-     the stairs), smaller row on the upper level */
-  scene.add(buildTree(-8.2, 0, -2.0, { height: 12, foliage: 2.4, tint: 0x74855c, lush: true }));
+  /* Trees — tall eucalyptus either side of the stairs, smaller row on the upper
+     level. The left one is the trunk in front of Ramondetta's photo. */
+  scene.add(buildTree(-5.0, 0, -3.3, { height: 12, foliage: 2.4, tint: 0x74855c, lush: true }));
   scene.add(buildTree(8.0, 0, -2.6, { height: 13, foliage: 2.2, tint: 0x6b8050, lush: true }));
-  scene.add(buildTree(-8.6, Y_LANDING, -14.8, { height: 10, foliage: 2.0, tint: 0x6f8254, lush: true }));
-  scene.add(buildTree(9.0, Y_LANDING, -15.4, { height: 11, foliage: 2.2, tint: 0x74855c, lush: true }));
+  scene.add(buildTree(-8.6, Y_LANDING, Z_LANDING_BACK + 1, { height: 10, foliage: 2.0, tint: 0x6f8254, lush: true }));
+  scene.add(buildTree(9.0, Y_LANDING, Z_LANDING_BACK + 0.4, { height: 11, foliage: 2.2, tint: 0x74855c, lush: true }));
   for (let i = 0; i < 5; i++) {
     if (i === 2) continue; // keep the walkway path clear
     const tx = -6 + i * 3;
