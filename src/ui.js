@@ -25,12 +25,73 @@ export function initTrickBar(tricks, { onSelect }) {
     trickButtons.set(t.id, b);
     bar.appendChild(b);
   }
+  initBarSliding(bar);
+}
+
+// Desktop: arrows at the ends, dragging with the mouse, and the wheel all slide
+// the bar when the tricks don't fit. Touch keeps its own swipe.
+function initBarSliding(bar) {
+  const max = () => bar.scrollWidth - bar.clientWidth;
+  const arrows = [-1, 1].map(dir => {
+    const b = document.createElement('button');
+    b.className = 'bar-arrow ' + (dir < 0 ? 'prev' : 'next');
+    b.textContent = dir < 0 ? '\u2039' : '\u203a';
+    b.setAttribute('aria-label', dir < 0 ? 'Earlier tricks' : 'Later tricks');
+    b.hidden = true;
+    b.addEventListener('click', () => bar.scrollBy({ left: dir * bar.clientWidth * 0.7, behavior: 'smooth' }));
+    document.body.appendChild(b);
+    return b;
+  });
+  const update = () => {
+    arrows[0].hidden = bar.scrollLeft < 4;
+    arrows[1].hidden = bar.scrollLeft > max() - 4;
+    bar.classList.toggle('slides', max() > 4);
+  };
+  bar.addEventListener('scroll', update, { passive: true });
+  new ResizeObserver(update).observe(bar);
+  document.fonts?.ready.then(update);     // the cards change width with the font
+  update();
+
+  bar.addEventListener('wheel', e => {
+    if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) bar.scrollLeft += e.deltaY;
+  }, { passive: true });
+
+  let drag = null, dragged = false;
+  bar.addEventListener('pointerdown', e => {
+    dragged = false;
+    if (e.pointerType === 'mouse' && e.button === 0 && max() > 4) drag = { x: e.clientX, left: bar.scrollLeft };
+  });
+  window.addEventListener('pointermove', e => {
+    if (!drag) return;
+    if (!(e.buttons & 1)) return endDrag();          // let go outside the window
+    const dx = e.clientX - drag.x;
+    if (!dragged && Math.abs(dx) < 6) return;        // a shaky click is still a click
+    dragged = true;
+    bar.classList.add('dragging');
+    bar.scrollLeft = drag.left - dx;
+  });
+  const endDrag = () => { drag = null; bar.classList.remove('dragging'); };
+  window.addEventListener('pointerup', endDrag);
+  window.addEventListener('pointercancel', endDrag);
+  bar.addEventListener('click', e => {               // letting go of a drag isn't a click
+    if (dragged) { e.stopPropagation(); e.preventDefault(); }
+    dragged = false;
+  }, true);
 }
 
 // mark which trick is being viewed (null = none)
 export function setActiveTrick(id) {
   for (const [tid, b] of trickButtons) {
     b.classList.toggle('active', tid === id);
+  }
+  // the bar scrolls sideways, so bring the active button to the middle
+  const active = trickButtons.get(id);
+  if (active) {
+    const bar = active.parentElement;
+    bar.scrollTo({
+      left: active.offsetLeft - (bar.clientWidth - active.offsetWidth) / 2,
+      behavior: document.body.classList.contains('snap') ? 'auto' : 'smooth',
+    });
   }
 }
 

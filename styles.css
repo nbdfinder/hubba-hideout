@@ -133,6 +133,39 @@ a {
   display: none;
 }
 
+/* desktop: arrows appear at an end when there are more tricks that way */
+.bar-arrow {
+  display: none;
+}
+
+@media (pointer: fine) {
+  #trick-bar { scroll-snap-type: none; }   /* snapping is for swiping; it fights a wheel */
+  #trick-bar.slides { cursor: grab; }
+  #trick-bar.dragging, #trick-bar.dragging .trick { cursor: grabbing; user-select: none; }
+
+  .bar-arrow:not([hidden]) {
+    position: fixed;
+    bottom: calc(18px + env(safe-area-inset-bottom));
+    z-index: 11;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 84px;
+    padding: 0 0 5px;
+    font: 30px/1 var(--font-heading);
+    color: var(--text-main);
+    background: rgba(14, 16, 20, 0.92);
+    border: 1px solid var(--border-glass);
+    border-radius: 8px;
+    cursor: pointer;
+    transition: color 0.15s, border-color 0.15s;
+  }
+  .bar-arrow.prev { left: 8px; }
+  .bar-arrow.next { right: 8px; }
+  .bar-arrow:hover, .bar-arrow:focus-visible { color: var(--neon-green); border-color: var(--neon-green); }
+}
+
 .trick {
   flex: 0 0 180px;
   width: 180px;
