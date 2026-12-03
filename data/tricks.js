@@ -205,4 +205,74 @@ export const TRICKS = [
       source: '',
     },
   },
+  {
+    id: 'carroll-fs-feeble',
+    trick: 'Frontside Feeble',
+    skater: 'Mike Carroll',
+    year: 2007,
+    hubba: 'right',
+    enabled: true,
+    // camera solved from points on the ledge, not hand-tuned yet
+    match: {
+      cameraPos: [-1.256, 1.177, 11.01],
+      lookAt: [0.557, 1.283, 3.219],
+      fov: 27.8,
+      photoPos: [0.103, 1.262, 5.167],
+      photoHeight: 2.319,
+      photoTilt: 1.11,
+      photo: 'assets/photos/carroll-fs-feeble.jpg',
+      aspect: 0.817, // 1400x1714
+    },
+    credit: {
+      photographer: 'Jeff Landi',
+      source: 'The Skateboard Mag, March 2007 cover',
+    },
+  },
+  {
+    id: 'craig-sw-fs-blunt',
+    trick: 'Switch Frontside Bluntslide',
+    skater: 'Eduardo Craig',
+    year: 2007,
+    hubba: 'left',
+    enabled: true,
+    // camera solved from points on the ledge, not hand-tuned yet
+    match: {
+      cameraPos: [-5.47, 2.044, 6.003],
+      lookAt: [-1.688, 1.495, -1.025],
+      fov: 42.7,
+      photoPos: [-2.836, 1.681, 1.124],
+      photoHeight: 3.396,
+      photoTilt: -1.91,
+      photo: 'assets/photos/craig-sw-fs-blunt.jpg',
+      aspect: 0.752, // 1294x1720
+    },
+    credit: {
+      photographer: 'City Ad',
+      source: 'City Skateboards ad, April 2007',
+    },
+  },
+  {
+    id: 'staba-blunt',
+    trick: 'Bluntslide',
+    skater: 'Brad Staba',
+    year: null,    // not confirmed. The ad announces him turning pro, and a 1997 ad says his boards are out
+    sortYear: 1997,
+    hubba: 'right',
+    enabled: true,
+    // camera solved from points on the ledge, not hand-tuned yet
+    match: {
+      cameraPos: [-0.013, 0.966, 2.172],
+      lookAt: [4.419, 2.629, -4.277],
+      fov: 83.0,
+      photoPos: [1.372, 1.418, 0.112],
+      photoHeight: 3.487,
+      photoTilt: 0.53,
+      photo: 'assets/photos/staba-blunt.jpg',
+      aspect: 0.713, // 1027x1440
+    },
+    credit: {
+      photographer: 'Foundation Ad',
+      source: 'Foundation Skateboards ad',
+    },
+  },
 ];

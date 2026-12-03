@@ -5,7 +5,7 @@ const trickButtons = new Map(); // trick id -> button element
 
 export function initTrickBar(tricks, { onSelect }) {
   const bar = document.getElementById('trick-bar');
-  const byYear = [...tricks].sort((a, b) => a.year - b.year);
+  const byYear = [...tricks].sort((a, b) => (a.year ?? a.sortYear) - (b.year ?? b.sortYear));
   for (const t of byYear) {
     const b = document.createElement('button');
     b.className = 'trick' + (t.enabled ? '' : ' disabled');
@@ -15,7 +15,7 @@ export function initTrickBar(tricks, { onSelect }) {
         : '';
     b.innerHTML =
       `<span class="t-name">${t.trick}</span>` +
-      `<span class="t-meta">${t.skater} — ${t.year}</span>` +
+      `<span class="t-meta">${t.skater}${t.year ? ` — ${t.year}` : ''}</span>` +
       photog;
     if (t.enabled) {
       b.addEventListener('click', () => onSelect(t.id));
@@ -127,7 +127,7 @@ export function placeholderPhotoCanvas(t) {
   ctx.font = `700 ${Math.round(w * 0.045)}px Helvetica, Arial, sans-serif`;
   ctx.fillText('PHOTO PLACEHOLDER', w / 2, h * 0.42);
   ctx.font = `${Math.round(w * 0.026)}px Helvetica, Arial, sans-serif`;
-  ctx.fillText(`${t.skater} — ${t.trick} (${t.year})`, w / 2, h * 0.48);
+  ctx.fillText(`${t.skater} — ${t.trick}${t.year ? ` (${t.year})` : ''}`, w / 2, h * 0.48);
   ctx.fillStyle = '#999';
   ctx.font = `${Math.round(w * 0.022)}px Helvetica, Arial, sans-serif`;
   ctx.fillText(`drop the real scan at ${t.match.photo}`, w / 2, h * 0.54);

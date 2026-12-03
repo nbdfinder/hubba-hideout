@@ -1,7 +1,7 @@
 # NBD: Hubba Hideout
 
 Interactive 3D tribute to Hubba Hideout, the demolished San Francisco skate
-spot (RIP January 2011). Eight photo-matched tricks, 1991–2010: free-orbit the
+spot (RIP January 2011). Eleven photo-matched tricks, 1991–2010: free-orbit the
 reconstructed spot, click a trick, and the camera flies to the original
 photographer's position while the actual photo materializes 1:1 over the model.
 
