@@ -398,121 +398,159 @@ function buildLedge(mat, {
   return group;
 }
 
-let barkTexShared = null;
+/* Trees: a real trunk with forking limbs, and a canopy of small leafy twigs.
+   Every twig is a flat card with a painted spray of leaves. The cards are lit as if
+   they were part of one round canopy, which is what makes them read as a tree. */
 
-function jitteredBlobGeometry(radius, rng, detail = 1) {
-  const geo = new THREE.IcosahedronGeometry(radius, detail);
-  const pos = geo.attributes.position;
-  for (let i = 0; i < pos.count; i++) {
-    const f = 0.9 + rng() * 0.22;
-    pos.setXYZ(i, pos.getX(i) * f, pos.getY(i) * f * 0.85, pos.getZ(i) * f);
-  }
-  geo.computeVertexNormals();
-  return geo;
+// Four sprays of leaves on a transparent background, two by two
+function makeLeafTexture() {
+  const rng = mulberry32(57);
+  return canvasTexture(1024, (ctx, s) => {
+    const h = s / 2;
+    for (const [cx, cy] of [[0, 0], [h, 0], [0, h], [h, h]]) {
+      ctx.save();
+      ctx.beginPath(); ctx.rect(cx + 3, cy + 3, h - 6, h - 6); ctx.clip();
+      ctx.translate(cx + h / 2, cy + h / 2);
+      const leaf = (x, y, a, l) => {
+        const v = 150 + rng() * 105;
+        ctx.save();
+        ctx.translate(x, y); ctx.rotate(a);
+        ctx.fillStyle = `rgb(${v * 0.96},${v},${v * 0.84})`;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.quadraticCurveTo(l * 0.5, -l * 0.34, l, 0);
+        ctx.quadraticCurveTo(l * 0.5, l * 0.34, 0, 0);
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(60,70,40,0.35)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(l * 0.9, 0); ctx.stroke();
+        ctx.restore();
+      };
+      // back layer of loose leaves, then twigs fanning out from the middle
+      for (let i = 0; i < 60; i++) {
+        const a = rng() * Math.PI * 2, r = Math.sqrt(rng()) * h * 0.3;
+        leaf(Math.cos(a) * r, Math.sin(a) * r, rng() * 7, h * (0.09 + rng() * 0.05));
+      }
+      for (let t = 0; t < 9; t++) {
+        const a = (t + rng() * 0.7) / 9 * Math.PI * 2, len = h * (0.3 + rng() * 0.12), bend = (rng() - 0.5) * 0.9;
+        for (let i = 2; i <= 8; i++) {
+          const k = i / 8, ang = a + bend * k, x = Math.cos(ang) * len * k, y = Math.sin(ang) * len * k;
+          for (const side of [-1, 1]) leaf(x, y, ang + side * (0.5 + rng() * 0.5), h * (0.1 + rng() * 0.04));
+        }
+      }
+      ctx.restore();
+    }
+  });
 }
 
-// `lush: true` = hero trees near the camera: smoother blobs, denser
-// canopy, extra branches. Background trees stay cheap.
+let treeParts = null;
+function getTreeParts() {
+  if (treeParts) return treeParts;
+  const map = makeLeafTexture();
+  map.anisotropy = 4;
+  const cards = [0, 1, 2, 3].map(i => {
+    const g = new THREE.PlaneGeometry(1, 1), uv = g.attributes.uv;
+    for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) / 2 + (i % 2) / 2, uv.getY(k) / 2 + (i > 1 ? 0.5 : 0));
+    return g;
+  });
+  // Leaves let some light through, so their shaded side is never black
+  const leaf = new THREE.MeshLambertMaterial({ map, alphaTest: 0.42, side: THREE.DoubleSide });
+  leaf.onBeforeCompile = sh => {
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec3 puff;')
+      .replace('#include <defaultnormal_vertex>', 'vec3 transformedNormal = normalize(normalMatrix * puff);');
+    // the card's own facing must not flip the canopy normal
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal);\nvec3 nonPerturbedNormal = normal;');
+  };
+  const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: 0.42, side: THREE.DoubleSide });
+  const bark = new THREE.MeshStandardMaterial({ map: makeBarkTexture(), roughness: 0.95 });
+  return (treeParts = { cards, leaf, depth, bark });
+}
+
+// Twigs scattered over puffs [[centre, radius], ...], shaded as one round canopy
+function buildLeaves(puffs, centre, { spread, tint, per, size, rng }) {
+  const { cards, leaf, depth } = getTreeParts();
+  const V = (a, b, c) => new THREE.Vector3(a, b, c);
+  const group = new THREE.Group(), base = new THREE.Color(tint), total = per * puffs.length;
+  const sets = cards.map(() => []);
+  for (let i = 0; i < total; i++) {
+    const [c, rad] = puffs[i % puffs.length];
+    const u = rng() * 2 - 1, a = rng() * Math.PI * 2, s = Math.sqrt(1 - u * u);
+    const dir = V(s * Math.cos(a), u, s * Math.sin(a));
+    const p = c.clone().add(dir.clone().multiply(V(rad, rad * 0.8, rad)).multiplyScalar(0.6 + 0.45 * Math.sqrt(rng())));
+    sets[i % 4].push({ p, dir });
+  }
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), col = new THREE.Color();
+  sets.forEach((set, n) => {
+    const geo = cards[n].clone();
+    const inst = new THREE.InstancedMesh(geo, leaf, set.length);
+    const puff = new Float32Array(set.length * 3);
+    set.forEach(({ p, dir }, i) => {
+      const k = size * (0.75 + rng() * 0.5);
+      q.setFromEuler(e.set(rng() * 6.3, rng() * 6.3, rng() * 6.3));
+      inst.setMatrixAt(i, m.compose(p, q, V(k, k, k)));
+      // mostly the whole canopy's roundness, partly the puff's, so clumps still show
+      const normal = p.clone().sub(centre).normalize().multiplyScalar(0.55).add(dir.multiplyScalar(0.6));
+      normal.y += 0.3;               // sky light reaches the undersides too
+      normal.normalize();
+      puff.set(normal.toArray(), i * 3);
+      // darker inside and underneath, with a little yellow in the sunlit tips
+      const depthIn = THREE.MathUtils.clamp(p.distanceTo(centre) / (spread * 1.7), 0, 1);
+      const up = THREE.MathUtils.clamp((p.y - centre.y) / (spread * 1.8) + 0.4, 0, 1);
+      col.copy(base).multiplyScalar((0.75 + 1.1 * depthIn * (0.55 + 0.45 * up)) * (0.85 + rng() * 0.3));
+      col.r *= 1 + 0.25 * up * rng();
+      inst.setColorAt(i, col);
+    });
+    geo.setAttribute('puff', new THREE.InstancedBufferAttribute(puff, 3));
+    inst.customDepthMaterial = depth;
+    inst.castShadow = true;
+    inst.receiveShadow = false;      // leaves shading leaves turns to noise at this size
+    group.add(inst);
+  });
+  return group;
+}
+
+// height: ground to about the middle of the canopy's top half; foliage: canopy size
 function buildTree(x, y, z, { height = 7, foliage = 2.2, tint = 0x3d5732, lush = false } = {}) {
-  // deterministic per-position randomness so the grove is stable
-  const rng = mulberry32(Math.abs(Math.floor(x * 73 + z * 131 + height * 7)) + 1);
+  const rng = mulberry32(Math.abs(Math.floor(x * 73 + z * 131 + height * 7)) + 1);   // same tree every load
+  const { bark } = getTreeParts();
   const group = new THREE.Group();
-  group.userData.tree = true; // dev: ?notrees=1 hides trees for match tuning
+  group.userData.tree = true;   // dev: ?notrees=1 hides trees for match tuning
 
-  if (!barkTexShared) barkTexShared = makeBarkTexture();
-  const barkMat = new THREE.MeshStandardMaterial({ map: barkTexShared, roughness: 0.95 });
+  const V = (a, b, c) => new THREE.Vector3(a, b, c);
+  const limb = (a, b, r0, r1) => {
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, a.distanceTo(b), lush ? 8 : 6), bark);
+    m.position.copy(a).lerp(b, 0.5);
+    m.quaternion.setFromUnitVectors(V(0, 1, 0), b.clone().sub(a).normalize());
+    m.castShadow = m.receiveShadow = true;
+    group.add(m);
+  };
 
-  const trunkH = height * 0.55;
-  const lean = (rng() - 0.5) * 0.14;
-  const leanDir = rng() * Math.PI * 2;
-
-  const trunk = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.09 + height * 0.006, 0.16 + height * 0.012, trunkH, 7),
-    barkMat
-  );
-  trunk.position.y = trunkH / 2;
-  trunk.rotation.set(Math.cos(leanDir) * lean, 0, Math.sin(leanDir) * lean);
-  trunk.castShadow = true;
-  group.add(trunk);
-
-  const detail = lush ? 2 : 1;
-
-  // a few branches reaching up into the canopy
-  const branches = (lush ? 4 : 2) + Math.floor(rng() * 2);
-  for (let i = 0; i < branches; i++) {
-    const bLen = trunkH * (0.3 + rng() * 0.25);
-    const branch = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.03, 0.06, bLen, 5),
-      barkMat
-    );
-    const ang = rng() * Math.PI * 2;
-    const tiltZ = 0.5 + rng() * 0.5; // lean out 30–60°
-    branch.position.set(
-      Math.cos(ang) * bLen * 0.32,
-      trunkH * (0.72 + rng() * 0.2),
-      Math.sin(ang) * bLen * 0.32
-    );
-    branch.rotation.set(Math.sin(ang) * tiltZ, 0, -Math.cos(ang) * tiltZ);
-    branch.castShadow = true;
-    group.add(branch);
+  // trunk with a slight kink, splitting into limbs that each carry a puff of leaves
+  const trunkH = height * 0.55, r = 0.07 + height * 0.011;
+  const knee = V((rng() - 0.5) * 0.3, trunkH * 0.5, (rng() - 0.5) * 0.3);
+  const fork = V(knee.x + (rng() - 0.5) * 0.4, trunkH, knee.z + (rng() - 0.5) * 0.4);
+  limb(V(0, -0.1, 0), knee, r * 1.25, r);
+  limb(knee, fork, r, r * 0.8);
+  const puffs = [], n = lush ? 7 : 5, mid = trunkH + foliage * 0.8;
+  for (let i = 0; i < n; i++) {
+    const a = (i + rng() * 0.6) / n * Math.PI * 2, out = foliage * (0.72 + rng() * 0.38);
+    const tip = V(fork.x + Math.cos(a) * out, mid + foliage * (rng() - 0.45) * 0.75, fork.z + Math.sin(a) * out);
+    const elbow = fork.clone().lerp(tip, 0.5).add(V(0, -foliage * 0.08, 0));
+    limb(fork, elbow, r * 0.5, r * 0.32);
+    limb(elbow, tip, r * 0.32, r * 0.1);
+    puffs.push([tip, foliage * (0.62 + rng() * 0.22)]);
   }
+  const top = V(fork.x, mid + foliage * 0.62, fork.z);
+  limb(fork, top, r * 0.55, r * 0.12);
+  puffs.push([top, foliage * 0.86], [V(fork.x, mid, fork.z), foliage * 0.8]);
 
-  // canopy: irregular blobs in three green tones, wider than tall
-  const baseCol = new THREE.Color(tint);
-  const tones = [
-    new THREE.MeshStandardMaterial({ color: baseCol.clone().multiplyScalar(0.82), roughness: 0.95, flatShading: true }),
-    new THREE.MeshStandardMaterial({ color: baseCol, roughness: 0.92, flatShading: true }),
-    new THREE.MeshStandardMaterial({ color: baseCol.clone().multiplyScalar(1.18), roughness: 0.9, flatShading: true }),
-  ];
-
-  const canopyY = trunkH + foliage * 0.35;
-  const crown = new THREE.Mesh(jitteredBlobGeometry(foliage * 1.1, rng, detail), tones[1]);
-  crown.position.set(Math.sin(leanDir) * lean * trunkH, canopyY + foliage * 0.5, Math.cos(leanDir) * lean * trunkH);
-  crown.rotation.y = rng() * Math.PI;
-  crown.castShadow = true;
-  group.add(crown);
-
-  const ringBlobs = (lush ? 8 : 4) + Math.floor(rng() * 3);
-  for (let i = 0; i < ringBlobs; i++) {
-    const ang = (i / ringBlobs) * Math.PI * 2 + rng() * 0.8;
-    const dist = foliage * (0.55 + rng() * 0.55);
-    const r = foliage * ((lush ? 0.42 : 0.5) + rng() * 0.4);
-    // darker tones hang low, lighter tones ride high
-    const yOff = (rng() - 0.35) * foliage * 0.8;
-    const mat = tones[yOff > foliage * 0.18 ? 2 : yOff < -foliage * 0.12 ? 0 : 1];
-    const blob = new THREE.Mesh(jitteredBlobGeometry(r, rng, detail), mat);
-    blob.position.set(
-      Math.cos(ang) * dist + Math.sin(leanDir) * lean * trunkH,
-      canopyY + foliage * 0.3 + yOff,
-      Math.sin(ang) * dist + Math.cos(leanDir) * lean * trunkH
-    );
-    blob.rotation.y = rng() * Math.PI;
-    blob.castShadow = true;
-    group.add(blob);
-  }
-
-  // lush trees get small filler tufts tucked into the canopy gaps
-  if (lush) {
-    const tufts = 5 + Math.floor(rng() * 3);
-    for (let i = 0; i < tufts; i++) {
-      const ang = rng() * Math.PI * 2;
-      const dist = foliage * (0.3 + rng() * 0.75);
-      const r = foliage * (0.22 + rng() * 0.2);
-      const yOff = (rng() - 0.2) * foliage * 1.1;
-      const mat = tones[Math.floor(rng() * 3)];
-      const tuft = new THREE.Mesh(jitteredBlobGeometry(r, rng, detail), mat);
-      tuft.position.set(
-        Math.cos(ang) * dist + Math.sin(leanDir) * lean * trunkH,
-        canopyY + foliage * 0.45 + yOff,
-        Math.sin(ang) * dist + Math.cos(leanDir) * lean * trunkH
-      );
-      tuft.castShadow = true;
-      group.add(tuft);
-    }
-  }
+  group.add(buildLeaves(puffs, V(fork.x, mid - foliage * 0.25, fork.z), {
+    spread: foliage, tint, per: lush ? 62 : 34, size: (lush ? 0.95 : 1.15) * Math.sqrt(foliage / 2.3), rng,
+  }));
 
   group.position.set(x, y, z);
-  group.rotation.y = rng() * Math.PI * 2;
   return group;
 }
 
@@ -795,14 +833,14 @@ export function buildScene() {
 
   /* Trees — tall eucalyptus flanking (pushed out so they don't overhang
      the stairs), smaller row on the upper level */
-  scene.add(buildTree(-8.2, 0, -2.0, { height: 12, foliage: 2.4, tint: 0x44583a, lush: true }));
-  scene.add(buildTree(8.0, 0, -2.6, { height: 13, foliage: 2.2, tint: 0x3d5732, lush: true }));
-  scene.add(buildTree(-8.6, Y_LANDING, -14.8, { height: 10, foliage: 2.0, lush: true }));
-  scene.add(buildTree(9.0, Y_LANDING, -15.4, { height: 11, foliage: 2.2, tint: 0x475c38, lush: true }));
+  scene.add(buildTree(-8.2, 0, -2.0, { height: 12, foliage: 2.4, tint: 0x74855c, lush: true }));
+  scene.add(buildTree(8.0, 0, -2.6, { height: 13, foliage: 2.2, tint: 0x6b8050, lush: true }));
+  scene.add(buildTree(-8.6, Y_LANDING, -14.8, { height: 10, foliage: 2.0, tint: 0x6f8254, lush: true }));
+  scene.add(buildTree(9.0, Y_LANDING, -15.4, { height: 11, foliage: 2.2, tint: 0x74855c, lush: true }));
   for (let i = 0; i < 5; i++) {
     if (i === 2) continue; // keep the walkway path clear
     const tx = -6 + i * 3;
-    scene.add(buildTree(tx, Y_UPPER, Z_STAIRS_B_TOP - 1.2, { height: 3.4, foliage: 1.15, tint: 0x3a5a30 }));
+    scene.add(buildTree(tx, Y_UPPER, Z_STAIRS_B_TOP - 1.2, { height: 3.4, foliage: 1.15, tint: 0x5f7d45 }));
   }
 
   /* Dense greenery flanking the upper stairs (photo: hedges swallow the
