@@ -53,7 +53,7 @@ const camera = new THREE.PerspectiveCamera(
   55,
   window.innerWidth / window.innerHeight,
   0.1,
-  300
+  700
 );
 camera.position.set(3.8, 2.6, 9.0);
 

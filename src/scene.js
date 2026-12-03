@@ -261,73 +261,6 @@ function makeBarkTexture() {
   });
 }
 
-function makeHedgeTexture() {
-  const rng = mulberry32(59);
-  return canvasTexture(256, (ctx, s) => {
-    ctx.fillStyle = '#2f4a28';
-    ctx.fillRect(0, 0, s, s);
-    for (let i = 0; i < 2600; i++) {
-      const g = 55 + Math.floor(rng() * 50);
-      ctx.fillStyle = `rgba(${g * 0.55},${g},${g * 0.5},${0.3 + rng() * 0.4})`;
-      const x = rng() * s, y = rng() * s, r = 2 + rng() * 4;
-      ctx.beginPath();
-      ctx.ellipse(x, y, r, r * 0.6, rng() * Math.PI, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  });
-}
-
-function makeWindowsTexture() {
-  const rng = mulberry32(83);
-  return canvasTexture(256, (ctx, s) => {
-    ctx.fillStyle = '#8f8a80';
-    ctx.fillRect(0, 0, s, s);
-    const cell = s / 8;
-    for (let r = 0; r < 8; r++) {
-      for (let c = 0; c < 8; c++) {
-        const v = 88 + Math.floor(rng() * 30);
-        ctx.fillStyle = `rgb(${v},${v + 4},${v + 10})`;
-        ctx.fillRect(c * cell + 2, r * cell + 2, cell - 4, cell - 4);
-      }
-    }
-  });
-}
-
-function makeFacadeTexture() {
-  // One Maritime Plaza: dark bronze glass with white diamond (X) lattice bracing
-  return canvasTexture(512, (ctx, s) => {
-    ctx.fillStyle = '#3a3630';
-    ctx.fillRect(0, 0, s, s);
-    // window mullion grid
-    ctx.strokeStyle = 'rgba(190,180,160,0.25)';
-    ctx.lineWidth = 1;
-    const cell = s / 16;
-    for (let i = 0; i <= 16; i++) {
-      ctx.beginPath(); ctx.moveTo(i * cell, 0); ctx.lineTo(i * cell, s); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(0, i * cell); ctx.lineTo(s, i * cell); ctx.stroke();
-    }
-    // glass reflections
-    for (let i = 0; i < 40; i++) {
-      ctx.fillStyle = `rgba(120,130,140,${0.05 + Math.random() * 0.1})`;
-      ctx.fillRect(Math.floor(Math.random() * 16) * cell, Math.floor(Math.random() * 16) * cell, cell, cell);
-    }
-    // diamond cross-bracing (the icon)
-    ctx.strokeStyle = '#ddd8cc';
-    ctx.lineWidth = 10;
-    const half = s / 2;
-    ctx.beginPath();
-    ctx.moveTo(0, 0); ctx.lineTo(half, s); ctx.lineTo(s, 0);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(0, s); ctx.lineTo(half, 0); ctx.lineTo(s, s);
-    ctx.stroke();
-    // border columns
-    ctx.lineWidth = 12;
-    ctx.beginPath(); ctx.moveTo(3, 0); ctx.lineTo(3, s); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(s - 3, 0); ctx.lineTo(s - 3, s); ctx.stroke();
-  });
-}
-
 /* ------------------------------------------------------------------ */
 /* Geometry builders                                                   */
 /* ------------------------------------------------------------------ */
@@ -396,6 +329,44 @@ function buildLedge(mat, {
     group.add(mesh);
   }
   return group;
+}
+
+// Joins a group's plain meshes into one per material, so there's far less to draw
+function mergeStatic(root) {
+  root.updateMatrixWorld(true);
+  const inv = root.matrixWorld.clone().invert(), sets = new Map(), done = [];
+  const walk = o => {
+    if (o !== root && o.userData.tree) return;       // trees merge themselves
+    if (o.isMesh && !o.isInstancedMesh) {
+      const geo = (o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone())
+        .applyMatrix4(inv.clone().multiply(o.matrixWorld));
+      const parts = Array.isArray(o.material)
+        ? geo.groups.map(p => [o.material[p.materialIndex], p.start, p.count])
+        : [[o.material, 0, geo.attributes.position.count]];
+      for (const [mat, start, count] of parts) {
+        const key = `${mat.uuid}|${o.castShadow}|${o.receiveShadow}`;
+        if (!sets.has(key)) sets.set(key, { mat, cast: o.castShadow, receive: o.receiveShadow, position: [], normal: [], uv: [] });
+        const out = sets.get(key);
+        for (const [k, n] of [['position', 3], ['normal', 3], ['uv', 2]]) {
+          const a = geo.attributes[k].array;
+          for (let i = start * n; i < (start + count) * n; i++) out[k].push(a[i]);
+        }
+      }
+      done.push(o);
+    }
+    o.children.forEach(walk);
+  };
+  walk(root);
+  for (const o of done) { o.parent.remove(o); o.geometry.dispose(); }
+  for (const out of sets.values()) {
+    const geo = new THREE.BufferGeometry();
+    for (const k of ['position', 'normal', 'uv']) geo.setAttribute(k, new THREE.Float32BufferAttribute(out[k], k === 'uv' ? 2 : 3));
+    const m = new THREE.Mesh(geo, out.mat);
+    m.castShadow = out.cast;
+    m.receiveShadow = out.receive;
+    root.add(m);
+  }
+  return root;
 }
 
 /* Trees: a real trunk with forking limbs, and a canopy of small leafy twigs.
@@ -544,6 +515,7 @@ function buildTree(x, y, z, { height = 7, foliage = 2.2, tint = 0x3d5732, lush =
   }
   const top = V(fork.x, mid + foliage * 0.62, fork.z);
   limb(fork, top, r * 0.55, r * 0.12);
+  mergeStatic(group);
   puffs.push([top, foliage * 0.86], [V(fork.x, mid, fork.z), foliage * 0.8]);
 
   group.add(buildLeaves(puffs, V(fork.x, mid - foliage * 0.25, fork.z), {
@@ -554,18 +526,20 @@ function buildTree(x, y, z, { height = 7, foliage = 2.2, tint = 0x3d5732, lush =
   return group;
 }
 
+const LAMP_POLE = new THREE.MeshStandardMaterial({ color: 0x2c2c2e, roughness: 0.6, metalness: 0.5 });
+const LAMP_GLOBE = new THREE.MeshStandardMaterial({ color: 0xf5f2e6, emissive: 0x555044, roughness: 0.4 });
 function buildGlobeLamp(x, z, baseY = 0) {
   const group = new THREE.Group();
   const pole = new THREE.Mesh(
     new THREE.CylinderGeometry(0.05, 0.07, 3.1, 8),
-    new THREE.MeshStandardMaterial({ color: 0x2c2c2e, roughness: 0.6, metalness: 0.5 })
+    LAMP_POLE
   );
   pole.position.y = 1.55;
   pole.castShadow = true;
   group.add(pole);
   const globe = new THREE.Mesh(
     new THREE.SphereGeometry(0.24, 16, 12),
-    new THREE.MeshStandardMaterial({ color: 0xf5f2e6, emissive: 0x555044, roughness: 0.4 })
+    LAMP_GLOBE
   );
   globe.position.y = 3.25;
   group.add(globe);
@@ -574,13 +548,410 @@ function buildGlobeLamp(x, z, baseY = 0) {
 }
 
 /* ------------------------------------------------------------------ */
+/* Surroundings. Placed from the trick photos and from a straight-on   */
+/* photo of the stairs. Looking up the stairs is west, so Embarcadero  */
+/* Center is on the left and Golden Gateway is on the right.           */
+/* ------------------------------------------------------------------ */
+
+const Y_PODIUM = 5.2;                    // the plaza around the lattice tower
+const Z_PODIUM = Z_UPPER_BACK - 2;       // its front wall
+const SIDES = [-1, 1];
+
+// Windows on a wall, `cols` bays wide and `rows` storeys high per tile
+function makeGridFacade({ wall, glass, cols = 4, rows = 4, w = 0.6, h = 0.55, sill = null, vary = 0.5, seed = 3 }) {
+  const rng = mulberry32(seed);
+  return canvasTexture(512, (ctx, s) => {
+    ctx.fillStyle = `rgb(${wall})`;
+    ctx.fillRect(0, 0, s, s);
+    const cw = s / cols, ch = s / rows;
+    for (let r = 0; r < rows; r++) {
+      const y = r * ch + ch * (1 - h) / 2;
+      for (let c = 0; c < cols; c++) {
+        const x = c * cw + cw * (1 - w) / 2, k = 1 - vary / 2 + rng() * vary;
+        ctx.fillStyle = `rgb(${glass.map(v => Math.min(255, Math.round(v * k)))})`;
+        ctx.fillRect(x, y, cw * w, ch * h);
+        ctx.fillStyle = 'rgba(0,0,0,0.3)';
+        ctx.fillRect(x, y, cw * w, ch * 0.06);
+        if (sill) { ctx.fillStyle = `rgb(${sill})`; ctx.fillRect(x - cw * 0.06, y + ch * h * 0.62, cw * (w + 0.12), ch * h * 0.38); }
+      }
+    }
+  });
+}
+
+// Box between two corners. tile = metres per texture repeat, the same on every side.
+function block(mat, x0, x1, y0, y1, z0, z1, tu = 4, tv = tu) {
+  const w = x1 - x0, h = y1 - y0, d = z1 - z0, geo = new THREE.BoxGeometry(w, h, d), uv = geo.attributes.uv;
+  const size = [[d, h], [d, h], [w, d], [w, d], [w, h], [w, h]];
+  for (let i = 0; i < uv.count; i++) {
+    const [a, b] = size[i >> 2];
+    uv.setXY(i, uv.getX(i) * a / tu, uv.getY(i) * b / tv);
+  }
+  const m = new THREE.Mesh(geo, mat);
+  m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+  m.receiveShadow = true;
+  return m;
+}
+
+// Leaf cards from a list of { p, n, k }: position, which way it faces, brightness
+function leafCards(list, { tint, size, rng, shadow = false }) {
+  const { cards, leaf, depth } = getTreeParts();
+  const group = new THREE.Group(), base = new THREE.Color(tint), col = new THREE.Color();
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), s = new THREE.Vector3();
+  cards.forEach((card, c) => {
+    const set = list.filter((_, i) => i % 4 === c), geo = card.clone();
+    const inst = new THREE.InstancedMesh(geo, leaf, set.length), puff = new Float32Array(set.length * 3);
+    set.forEach(({ p, n, k }, i) => {
+      q.setFromEuler(e.set(rng() * 6.3, rng() * 6.3, rng() * 6.3));
+      inst.setMatrixAt(i, m.compose(p, q, s.setScalar(size * (0.75 + rng() * 0.5))));
+      puff.set(n.clone().normalize().toArray(), i * 3);
+      col.copy(base).multiplyScalar(k * (0.8 + rng() * 0.4));
+      col.r *= 1 + rng() * 0.2;
+      inst.setColorAt(i, col);
+    });
+    geo.setAttribute('puff', new THREE.InstancedBufferAttribute(puff, 3));
+    inst.customDepthMaterial = depth;
+    inst.castShadow = shadow;
+    group.add(inst);
+  });
+  return group;
+}
+
+const HEDGE_CORE = new THREE.MeshLambertMaterial({ color: 0x34481f });
+// A clipped hedge: a dark block with leaves over its front, top and ends
+function buildHedge(x0, x1, y0, y1, z0, z1, { tint = 0x6d8c4a, per = 26, size = 0.42, seed = 1, shadow = false } = {}) {
+  const rng = mulberry32(seed), list = [], V = (a, b, c) => new THREE.Vector3(a, b, c);
+  const w = x1 - x0, h = y1 - y0, d = z1 - z0, r = (a, b) => a + rng() * (b - a), j = () => (rng() - 0.5) * 0.12;
+  const face = (area, f) => { for (let i = 0; i < area * per; i++) list.push(f()); };
+  face(w * h, () => { const y = r(y0, y1); return { p: V(r(x0, x1), y, z1 + j()), n: V(j(), 0.5, 1), k: 0.7 + 0.6 * (y - y0) / h }; });
+  face(w * d, () => ({ p: V(r(x0, x1), y1 + j(), r(z0, z1)), n: V(j(), 1, 0.2), k: 1.35 }));
+  for (const [x, s] of [[x0, -1], [x1, 1]]) face(h * d, () => { const y = r(y0, y1); return { p: V(x + j(), y, r(z0, z1)), n: V(s, 0.5, 0.1), k: 0.7 + 0.6 * (y - y0) / h }; });
+  const g = leafCards(list, { tint, size, rng, shadow });
+  const core = block(HEDGE_CORE, x0 + 0.05, x1 - 0.05, y0, y1 - 0.05, z0 + 0.05, z1 - 0.05);
+  core.castShadow = shadow;
+  g.add(core);
+  return g;
+}
+
+// Ivy on a wall that faces the viewer: climbing from the ground, or hanging from the top
+function buildIvy(x0, x1, y0, y1, z, { tint = 0x6f8f48, per = 14, size = 0.55, cover = 0.6, hang = false, seed = 1 } = {}) {
+  const rng = mulberry32(seed), list = [], a = rng() * 6, b = rng() * 6;
+  for (let i = 0; i < (x1 - x0) * (y1 - y0) * per; i++) {
+    const x = x0 + rng() * (x1 - x0), t = rng();
+    const reach = cover + 0.3 * Math.sin(x * 0.55 + a) + 0.22 * Math.sin(x * 1.7 + b);
+    if (t > reach + (rng() - 0.5) * 0.15) continue;
+    list.push({ p: new THREE.Vector3(x, hang ? y1 - t * (y1 - y0) : y0 + t * (y1 - y0), z + 0.05 + rng() * 0.12), n: new THREE.Vector3(0, 0.45, 1), k: 0.75 + rng() * 0.5 });
+  }
+  return leafCards(list, { tint, size, rng });
+}
+
+// Low planting: ground cover over a bed, with rounded shrubs [x, z, radius]
+function buildBed(x0, x1, y, z0, z1, { tint = 0x64803f, per = 9, size = 0.6, shrubs = [], seed = 1 } = {}) {
+  const rng = mulberry32(seed), V = (a, b, c) => new THREE.Vector3(a, b, c), list = [];
+  for (let i = 0; i < (x1 - x0) * (z1 - z0) * per; i++) {
+    list.push({ p: V(x0 + rng() * (x1 - x0), y + rng() * 0.14, z0 + rng() * (z1 - z0)), n: V(0, 1, 0.3), k: 0.6 + rng() * 0.6 });
+  }
+  const g = new THREE.Group();
+  g.add(leafCards(list, { tint, size, rng }));
+  const round = [];
+  for (const [x, z, r] of shrubs) {
+    for (let i = 0; i < 60 + r * 70; i++) {
+      const u = rng(), a = rng() * Math.PI * 2, s = Math.sqrt(1 - u * u), n = V(s * Math.cos(a), u, s * Math.sin(a));
+      round.push({ p: V(x, y, z).addScaledVector(n, r * (0.75 + rng() * 0.3)), n: n.clone().add(V(0, 0.3, 0)), k: 0.6 + 0.7 * u });
+    }
+  }
+  if (round.length) g.add(leafCards(round, { tint: 0x7c9a4c, size: 0.5, rng, shadow: true }));
+  return g;
+}
+
+// The tall, narrow poplars that line the street in nearly every photo
+function buildPoplars(spots, { tint = 0x748b48, seed = 1 } = {}) {
+  const rng = mulberry32(seed), V = (a, b, c) => new THREE.Vector3(a, b, c), g = new THREE.Group(), list = [];
+  const { bark } = getTreeParts();
+  g.userData.tree = true;
+  for (const [x, y, z, h, r] of spots) {
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.2, h * 0.9, 6), bark);
+    trunk.position.set(x, y + h * 0.45, z);
+    trunk.castShadow = true;
+    g.add(trunk);
+    const lobes = [0, 1, 2, 3, 4].map(() => [rng() * 6.3, rng() * 3]);
+    // upright branches of different lengths, each with its own plume of leaves
+    const plumes = Array.from({ length: 15 }, (_, i) => {
+      const t = 0.1 + 0.72 * i / 14, a = i * 2.4 + rng();
+      return { y: h * t, len: h * (0.2 + rng() * 0.12), a, out: r * (0.75 - 0.5 * t) * (0.8 + rng() * 0.5), k: 0.75 + rng() * 0.45 };
+    });
+    for (let i = 0; i < h * r * 34; i++) {
+      const b = plumes[i % plumes.length], t = rng(), a = rng() * Math.PI * 2;
+      const fat = r * 0.5 * Math.sqrt(Math.sin(Math.PI * Math.min(1, t * 0.85 + 0.12))), d = fat * Math.sqrt(rng());
+      const px = Math.cos(b.a) * b.out + Math.cos(a) * d, pz = Math.sin(b.a) * b.out + Math.sin(a) * d;
+      list.push({ p: V(x + px, y + b.y + t * b.len, z + pz), n: V(px, 0.45 * r, pz), k: b.k * (0.6 + 0.7 * Math.hypot(px, pz) / r) });
+    }
+  }
+  g.add(leafCards(list, { tint, size: 0.8, rng, shadow: true }));
+  return g;
+}
+
+function makeSoilTexture() {
+  const rng = mulberry32(71);
+  return canvasTexture(512, (ctx, s) => {
+    ctx.fillStyle = '#4d4030';
+    ctx.fillRect(0, 0, s, s);
+    for (let i = 0; i < 5000; i++) {
+      const v = rng();
+      ctx.fillStyle = v > 0.75 ? 'rgba(128,106,72,0.5)' : v > 0.6 ? 'rgba(70,84,42,0.5)' : 'rgba(38,30,22,0.45)';
+      ctx.save();
+      ctx.translate(rng() * s, rng() * s); ctx.rotate(rng() * 3.2);
+      ctx.fillRect(0, 0, 3 + rng() * 11, 1.5 + rng() * 2.5);
+      ctx.restore();
+    }
+  });
+}
+
+// Board-marked concrete for the walls along the street
+function makeRibbedWall({ base, seed }) {
+  const rng = mulberry32(seed);
+  return canvasTexture(512, (ctx, s) => {
+    ctx.fillStyle = `rgb(${base})`;
+    ctx.fillRect(0, 0, s, s);
+    const n = 20, w = s / n;
+    for (let i = 0; i < n; i++) {
+      const v = Math.round((rng() - 0.5) * 18);
+      ctx.fillStyle = `rgb(${base.map(b => b + v)})`;
+      ctx.fillRect(i * w, 0, w, s);
+      ctx.fillStyle = 'rgba(40,36,30,0.28)';
+      ctx.fillRect(i * w, 0, w * 0.2, s);
+    }
+    for (let i = 0; i < 22; i++) {
+      const g = ctx.createLinearGradient(0, 0, 0, s);
+      g.addColorStop(0, 'rgba(50,45,38,0.22)');
+      g.addColorStop(0.3 + rng() * 0.6, 'rgba(50,45,38,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(rng() * s, 0, 5 + rng() * 26, s);
+    }
+  });
+}
+
+// One Maritime Plaza: pale glass behind steel cross-bracing that stands out from it
+function buildLatticeTower() {
+  const g = new THREE.Group(), X0 = -13, X1 = 41, Z = -60, Y0 = 10.2, Y1 = 118;
+  const glass = new THREE.MeshStandardMaterial({
+    map: makeGridFacade({ wall: [84, 84, 84], glass: [142, 160, 176], cols: 8, rows: 6, w: 0.94, h: 0.9, vary: 0.3, seed: 31 }),
+    roughness: 0.45, metalness: 0.1,
+  });
+  g.add(block(glass, X0, X1, Y0, Y1, Z - 28, Z, 13.5, 24));
+  const steel = new THREE.MeshStandardMaterial({ color: 0x7d756a, roughness: 0.7 });
+  const zf = Z + 1.1, up = new THREE.Vector3(0, 1, 0);
+  const bar = (xa, ya, xb, yb, t) => {
+    const a = new THREE.Vector3(xa, ya, zf), b = new THREE.Vector3(xb, yb, zf);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(t, a.distanceTo(b), t), steel);
+    m.position.copy(a).lerp(b, 0.5);
+    m.quaternion.setFromUnitVectors(up, b.sub(a).normalize());
+    g.add(m);
+  };
+  const bay = (X1 - X0) / 3, rise = 21.6;
+  for (let i = 0; i <= 6; i++) bar(X0 + i * bay / 2, Y0, X0 + i * bay / 2, Y1, i % 2 ? 0.45 : 0.8);
+  for (let j = 0; j < 5; j++) {
+    const y = Y0 + j * rise;
+    bar(X0, y, X1, y, 0.7);
+    for (let i = 0; i < 3; i++) {
+      bar(X0 + i * bay, y, X0 + (i + 1) * bay, y + rise, 0.62);
+      bar(X0 + i * bay, y + rise, X0 + (i + 1) * bay, y, 0.62);
+    }
+  }
+  bar(X0, Y1, X1, Y1, 1);
+  return g;
+}
+
+function buildCity() {
+  const g = new THREE.Group(), Y = M.ROAD_Y;
+  const facade = o => new THREE.MeshStandardMaterial({ map: makeGridFacade(o), roughness: 0.85 });
+  const roof = new THREE.MeshStandardMaterial({ color: 0x96928a, roughness: 0.95 });
+  const building = (mat, [tu, tv], x0, x1, top, z0, z1) =>
+    g.add(block([mat, mat, roof, roof, mat, mat], x0, x1, Y, top, z0, z1, tu, tv));
+
+  // Embarcadero Center: thin ribbed slabs of different heights pressed together
+  const ribs = facade({ wall: [196, 190, 178], glass: [66, 76, 90], cols: 8, rows: 6, w: 0.46, h: 0.74, seed: 41 });
+  const slabs = (x, z, h) => {
+    building(ribs, [13, 21], x - 9, x + 9, h, z - 15, z + 15);
+    building(ribs, [13, 21], x - 15, x - 9, h * 0.9, z - 11, z + 19);
+    building(ribs, [13, 21], x + 9, x + 15, h * 0.86, z - 19, z + 11);
+    building(ribs, [13, 21], x + 15, x + 20, h * 0.72, z - 14, z + 6);
+  };
+  slabs(-64, -158, 132);
+  slabs(-66, -66, 118);
+  slabs(-92, -2, 104);
+  const low = facade({ wall: [188, 180, 166], glass: [58, 64, 70], rows: 3, w: 0.8, h: 0.4, seed: 42 });
+  building(low, [18, 13], -120, -38, 8.5, -48, -32);
+
+  // Golden Gateway: apartment towers with a balcony on every bay
+  const flats = facade({ wall: [222, 214, 198], glass: [72, 74, 76], cols: 4, rows: 6, w: 0.62, h: 0.72, sill: [236, 230, 216], seed: 43 });
+  building(flats, [16, 18], 62, 84, 70, -78, -40);
+  g.add(block(roof, 66, 80, 70, 73.5, -70, -48));
+  building(flats, [16, 18], 82, 106, 64, -22, 14);
+  g.add(block(roof, 87, 101, 64, 67, -14, 6));
+  building(flats, [16, 18], 58, 82, 74, -168, -130);
+  const town = facade({ wall: [206, 190, 164], glass: [62, 60, 58], cols: 3, rows: 2, w: 0.34, h: 0.6, seed: 44 });
+  for (let i = 0; i < 6; i++) building(town, [10, 6.5], 46 + (i % 2) * 2, 57, 6.4 + (i % 3) * 0.9, -64 + i * 11, -53.2 + i * 11);
+
+  // further off, up the hill
+  const rng = mulberry32(64);
+  const far = [
+    { wall: [176, 168, 156], glass: [92, 100, 110], w: 0.6, h: 0.5, seed: 45 },
+    { wall: [142, 122, 110], glass: [80, 84, 90], w: 0.5, h: 0.56, seed: 46 },
+    { wall: [214, 208, 196], glass: [100, 108, 116], w: 0.5, h: 0.6, seed: 47 },
+  ].map(facade);
+  for (let i = 0; i < 54; i++) {
+    const s = i % 2 ? 1 : -1, x = s * (48 + rng() * 210), z = -175 - rng() * 130, w = 16 + rng() * 14;
+    building(far[i % 3], [16, 15], x - w / 2, x + w / 2, 16 + rng() * (s < 0 ? 78 : 34), z - 12, z + 12);
+  }
+  for (let i = 0; i < 14; i++) {
+    const s = i % 2 ? 1 : -1, z = 30 - rng() * 130, w = 18 + rng() * 12;
+    building(far[i % 3], [16, 15], s * 150 - w, s * 150 + w, 14 + rng() * (s < 0 ? 62 : 26), z - 10, z + 10);
+  }
+  g.traverse(o => { o.receiveShadow = false; });
+  return g;
+}
+
+function buildSurroundings({ zAbutFront, zAbutBack, stepMats, deckMat, wallMat, asphaltMat }) {
+  const g = new THREE.Group(), edge = M.STAIR_WIDTH / 2 + M.LEDGE_THICKNESS;
+  const std = map => new THREE.MeshStandardMaterial({ map, roughness: 0.95 });
+  const soil = std(makeSoilTexture()), ribbed = std(makeRibbedWall({ base: [176, 166, 148], seed: 72 }));
+  const brick = std(makeRibbedWall({ base: [188, 160, 132], seed: 73 }));
+  const iron = new THREE.MeshStandardMaterial({ color: 0x26282a, roughness: 0.6, metalness: 0.4 });
+  const shade = new THREE.MeshStandardMaterial({ color: 0x35322e, roughness: 0.9 });
+  const add = (...a) => g.add(block(...a));
+
+  // streets out to the edge of view
+  add(asphaltMat, -340, 340, M.ROAD_Y - 0.5, M.ROAD_Y - 0.26, -340, 120, 8);
+
+  /* beds behind and beside the brick plaza, and the planted bank past the street */
+  for (const s of SIDES) {
+    const bed = (a, b, y, z0, z1, o, t = 0.5) => {
+      const [x0, x1] = [s * a, s * b].sort((p, q) => p - q);
+      g.add(block(soil, x0, x1, y - t, y, z0, z1, 3), buildBed(x0, x1, y, z0, z1, o));
+    };
+    bed(edge + 0.02, 34, 0.1, zAbutFront + 0.45, 0.5, {
+      seed: 80 + s, shrubs: [[s * 9.6, -1.2, 0.8], [s * 11.6, -0.6, 0.7], [s * 13.4, -1.8, 1], [s * 16, -0.8, 0.9], [s * 19, -1.6, 1.1], [s * 23, -1, 1.2]],
+    });
+    bed(9.72, 34, 0.3, 0.52, 13, {
+      seed: 82 + s, per: 5, shrubs: [[s * 11, 2.2, 0.8], [s * 12.4, 5, 0.9], [s * 11.2, 8, 0.75], [s * 14.5, 3.4, 1.1], [s * 15.5, 7.5, 1.2], [s * 19, 5, 1.3]],
+    });
+    const shrubs = [], rng = mulberry32(90 + s);
+    for (let i = 0; i < 26; i++) shrubs.push([s * (8.6 + rng() * 22), zAbutBack - 1.6 - rng() * 13, 0.6 + rng() * 0.8]);
+    bed(edge + 0.02, 34, Y_LANDING + 0.06, Z_PODIUM, zAbutBack - 0.4, { seed: 84 + s, per: 4, shrubs });
+
+    // the street wall, with a hedge on top and ivy hanging down it
+    const [w0, w1] = [s * (edge + 0.02), s * 44].sort((p, q) => p - q);
+    add(ribbed, w0, w1, M.ROAD_Y, Y_LANDING + 0.12, zAbutBack - 0.3, zAbutBack + 0.08, 4);
+    const [h0, h1] = [s * (edge + 0.5), s * 40].sort((p, q) => p - q);
+    g.add(buildHedge(h0, h1, Y_LANDING + 0.1, Y_LANDING + 0.95, zAbutBack - 1.2, zAbutBack - 0.25, { seed: 86 + s, per: 20, size: 0.48 }));
+    g.add(buildIvy(h0, h1, -2.2, Y_LANDING + 0.3, zAbutBack + 0.06, { seed: 88 + s, hang: true, cover: 0.36, per: 18, size: 0.5 }));
+
+    // hedges swallowing the sides of the upper stairs
+    const [u0, u1] = [s * (edge + 0.02), s * (edge + 2.6)].sort((p, q) => p - q);
+    g.add(buildHedge(u0, u1, Y_LANDING, Y_UPPER + 0.7, Z_LANDING_BACK - STAIR_RUN_TOTAL - 0.75, Z_LANDING_BACK + 0.75, { seed: 94 + s, per: 30, size: 0.36, shadow: true }));
+    const [e0, e1] = [s * (edge + 2.5), s * 8].sort((p, q) => p - q);
+    g.add(buildHedge(e0, e1, Y_LANDING, Y_UPPER + 0.5, Z_STAIRS_B_TOP - 0.6, Z_STAIRS_B_TOP + 0.6, { seed: 92 + s, size: 0.4 }));
+    const [v0, v1] = [s * 4.2, s * 7.2].sort((p, q) => p - q);
+    g.add(buildHedge(v0, v1, Y_UPPER, Y_UPPER + 0.75, Z_STAIRS_B_TOP - 3.4, Z_STAIRS_B_TOP - 2.4, { seed: 96 + s }));
+
+    // front wall of the podium
+    const [p0, p1] = [s * 2.8, s * 44].sort((p, q) => p - q);
+    add(ribbed, p0, p1, Y_LANDING, Y_PODIUM, Z_PODIUM - 30, Z_PODIUM, 4);
+    add(wallMat, p0, p1, Y_PODIUM, Y_PODIUM + 0.35, Z_PODIUM - 0.5, Z_PODIUM + 0.12, 3);
+    g.add(buildIvy(p0, p1, Y_LANDING, Y_PODIUM, Z_PODIUM, { seed: 98 + s, cover: 0.7, per: 11 }));
+    g.add(buildHedge(p0, p1, Y_PODIUM, Y_PODIUM + 1.15, Z_PODIUM - 1.9, Z_PODIUM - 0.6, { seed: 100 + s, per: 12, size: 0.6 }));
+  }
+  // clipped hedge behind the low wall, left of the Koston ledge
+  g.add(buildHedge(-9.2, -3.3, 0.1, 1.12, -0.95, 0.35, { seed: 102, per: 34, size: 0.34, shadow: true }));
+
+  /* third flight, up to the podium */
+  const n = 17, run = 0.36, rise = (Y_PODIUM - Y_UPPER) / n;
+  for (let i = 0; i < n; i++) {
+    const step = new THREE.Mesh(new THREE.BoxGeometry(5.6, 1, run), stepMats);
+    step.position.set(0, Y_UPPER + (i + 1) * rise - 0.5, Z_UPPER_BACK - (i + 0.5) * run);
+    g.add(step);
+  }
+  const zTop = Z_UPPER_BACK - n * run;
+  add(deckMat, -2.8, 2.8, Y_LANDING, Y_PODIUM, Z_PODIUM - 30, zTop, 4);
+
+  /* the podium: ivy on tan walls with arched openings, under the tower's white edge beam */
+  const zw = -50, top = 9.2;
+  add(brick, -44, 44, Y_PODIUM, top, zw - 2, zw, 5);
+  add(wallMat, -44, 44, top, top + 0.9, zw - 12, zw + 0.5, 4);
+  for (const x of [-33, -24, -15, -6.6, 6.6, 15, 24, 33]) {
+    const arch = new THREE.Shape();
+    arch.moveTo(-1.3, 0); arch.lineTo(-1.3, 1.7); arch.absarc(0, 1.7, 1.3, Math.PI, 0, true); arch.lineTo(1.3, 0);
+    const hole = new THREE.Mesh(new THREE.ShapeGeometry(arch, 16), shade);
+    hole.position.set(x, Y_PODIUM, zw + 0.03);
+    const trim = new THREE.Mesh(new THREE.RingGeometry(1.3, 1.62, 20, 1, 0, Math.PI), wallMat);
+    trim.position.set(x, Y_PODIUM + 1.7, zw + 0.05);
+    g.add(hole, trim);
+    for (let k = -3; k <= 3; k++) add(iron, x + k * 0.36 - 0.025, x + k * 0.36 + 0.025, Y_PODIUM, Y_PODIUM + 1.8, zw + 0.06, zw + 0.1);
+    add(iron, x - 1.3, x + 1.3, Y_PODIUM + 1.75, Y_PODIUM + 1.82, zw + 0.06, zw + 0.11);
+  }
+  for (const [x0, x1] of [[-31.4, -25.6], [-22.4, -16.6], [-13.4, -8.2], [-5, 5], [8.2, 13.4], [16.6, 22.4], [25.6, 31.4]]) {
+    g.add(buildIvy(x0, x1, Y_PODIUM, top, zw, { seed: Math.round(120 + x0), cover: 0.75, per: 9, size: 0.7 }));
+  }
+  g.add(buildLatticeTower(), buildCity());
+
+  /* trees: dark bushy ones on the podium, poplars along the street and up the bank */
+  for (const [x, z, height, foliage] of [[-4.9, -32.6, 5, 1.9], [4.9, -32.6, 5.2, 2], [-9.4, -33, 5.4, 2], [9.6, -33, 5, 1.9], [-15, -34, 5.6, 2.1], [15, -34, 5.6, 2.1], [-22, -34, 6, 2.2], [23, -34, 6, 2.2]]) {
+    g.add(buildTree(x, Y_PODIUM, z, { height, foliage, tint: 0x5c7742 }));
+  }
+  const L = Y_LANDING;
+  g.add(buildPoplars([
+    [12.4, L, -16.4, 13.5, 1.3], [15.4, L, -17.6, 15, 1.4], [18.6, L, -16.6, 14, 1.3], [22.4, L, -18, 15.5, 1.5], [26.6, L, -16.8, 14.5, 1.4], [31, L, -17.6, 15, 1.5],
+    [-13, L, -17, 14, 1.3], [-16.2, L, -18.2, 15.4, 1.4], [-20, L, -16.8, 14, 1.3], [-24.4, L, -18, 15, 1.5], [-29, L, -17, 14.5, 1.4], [-34, L, -18, 15, 1.5],
+    [13.2, 0.1, -2.4, 13, 1.2], [17, 0.1, -2, 14, 1.3], [21.4, 0.1, -2.6, 13.4, 1.3], [26, 0.1, -2, 14.2, 1.4],
+    [-25, 0.1, -1.4, 13.6, 1.3], [-29.6, 0.1, -2.2, 14, 1.4],
+    [-15.4, 0.3, 5.2, 13, 1.2], [-18.6, 0.3, 8, 14, 1.3], [-23, 0.3, 6, 13.6, 1.3], [16.4, 0.3, 6.4, 13.4, 1.2], [20.4, 0.3, 8.6, 14, 1.3], [25, 0.3, 6, 13.6, 1.3],
+  ], { seed: 110 }));
+
+  /* street furniture */
+  for (const [x, z, y] of [[-10.6, 3.6, 0.3], [10.6, 4.4, 0.3], [-7, Z_PODIUM - 4, Y_PODIUM], [7, Z_PODIUM - 4, Y_PODIUM], [-12, Z_PODIUM - 5, Y_PODIUM], [12, Z_PODIUM - 5, Y_PODIUM]]) {
+    g.add(buildGlobeLamp(x, z, y));
+  }
+  const can = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.27, 0.92, 14), iron);
+  can.position.set(8.7, 0.46, 1.5);
+  can.castShadow = true;
+  g.add(can);
+
+  // dry leaves on the bricks, most of them blown against the curbs
+  const rng = mulberry32(130), N = 420, o = new THREE.Object3D(), c = new THREE.Color();
+  const litter = new THREE.InstancedMesh(new THREE.CircleGeometry(0.04, 5), new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }), N);
+  for (let i = 0; i < N; i++) {
+    const s = rng() < 0.5 ? -1 : 1, open = rng() < 0.35, d = rng() * rng() * 1.4;
+    const [x, z] = open ? [(rng() - 0.5) * 18, 1.2 + rng() * 10] : rng() < 0.5 ? [s * (2.5 + rng() * 6.7), 0.95 + d] : [s * (9.25 - d), 1 + rng() * 10];
+    o.position.set(x, 0.012 + rng() * 0.01, z);
+    o.rotation.set(-Math.PI / 2 + (rng() - 0.5) * 0.4, 0, rng() * 6);
+    o.scale.set(1, 0.55, 1);
+    o.updateMatrix();
+    litter.setMatrixAt(i, o.matrix);
+    litter.setColorAt(i, c.setHSL(0.08 + rng() * 0.07, 0.55, 0.3 + rng() * 0.2));
+  }
+  g.add(litter);
+  return mergeStatic(g);
+}
+
+/* ------------------------------------------------------------------ */
 /* Scene assembly                                                      */
 /* ------------------------------------------------------------------ */
 
 export function buildScene() {
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xd8dde2);
-  scene.fog = new THREE.Fog(0xd8dde2, 55, 170);
+  scene.fog = new THREE.Fog(0xc6d9ea, 70, 480);
+
+  // sky: deeper blue overhead, pale at the horizon
+  const skyTex = canvasTexture(256, (ctx, s) => {
+    const gr = ctx.createLinearGradient(0, 0, 0, s);
+    [[0, '#4f8bcb'], [0.3, '#78abdf'], [0.5, '#c6d9ea'], [1, '#c6d9ea']].forEach(c => gr.addColorStop(...c));
+    ctx.fillStyle = gr;
+    ctx.fillRect(0, 0, s, s);
+  });
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(560, 24, 16),
+    new THREE.MeshBasicMaterial({ map: skyTex, side: THREE.BackSide, fog: false, depthWrite: false, toneMapped: false }));
+  sky.renderOrder = -1;
+  scene.add(sky);
 
   /* Materials */
   // small elements: stairs, curbs — raw weathered concrete
@@ -621,14 +992,6 @@ export function buildScene() {
   const brickTex = makeBrickTexture();
   brickTex.repeat.set(8, 8);
   const brickMat = new THREE.MeshStandardMaterial({ map: brickTex, roughness: 0.95 });
-
-  const facadeTex = makeFacadeTexture();
-  facadeTex.repeat.set(2, 5);
-  const facadeMat = new THREE.MeshStandardMaterial({ map: facadeTex, roughness: 0.55, metalness: 0.25 });
-
-  const hedgeTex = makeHedgeTexture();
-  hedgeTex.repeat.set(3, 2);
-  const hedgeMat = new THREE.MeshStandardMaterial({ map: hedgeTex, roughness: 0.95 });
 
   const wallTex = makeConcreteTexture({ base: [201, 197, 188], drips: 4, cracks: 2, seed: 9 });
   wallTex.repeat.set(2, 2);
@@ -843,37 +1206,11 @@ export function buildScene() {
     scene.add(buildTree(tx, Y_UPPER, Z_STAIRS_B_TOP - 1.2, { height: 3.4, foliage: 1.15, tint: 0x5f7d45 }));
   }
 
-  /* Dense greenery flanking the upper stairs (photo: hedges swallow the
-     sides of the second set) */
-  for (const side of [-1, 1]) {
-    const bank = new THREE.Mesh(new THREE.BoxGeometry(2.6, Y_UPPER - Y_LANDING + 0.7, STAIR_RUN_TOTAL + 1.5), hedgeMat);
-    bank.position.set(
-      side * (halfW + M.LEDGE_THICKNESS + 1.3),
-      Y_LANDING + (Y_UPPER - Y_LANDING + 0.7) / 2,
-      Z_LANDING_BACK - STAIR_RUN_TOTAL / 2
-    );
-    bank.castShadow = true;
-    scene.add(bank);
-  }
-
   /* Globe lamps on the upper podium flanking the walkway mouth */
   scene.add(buildGlobeLamp(-5.2, Z_STAIRS_B_TOP - 1.6, Y_UPPER));
   scene.add(buildGlobeLamp(5.2, Z_STAIRS_B_TOP - 2.2, Y_UPPER));
 
-  /* One Maritime Plaza — the diamond-lattice tower behind the spot */
-  const tower = new THREE.Mesh(new THREE.BoxGeometry(26, 58, 22), facadeMat);
-  tower.position.set(-6, 29 + Y_LANDING, Z_UPPER_BACK - 34);
-  scene.add(tower);
-
-  // second, plainer tower to the right for skyline mass
-  const windowsTex = makeWindowsTexture();
-  windowsTex.repeat.set(2, 7);
-  const tower2 = new THREE.Mesh(
-    new THREE.BoxGeometry(16, 42, 16),
-    new THREE.MeshStandardMaterial({ map: windowsTex, roughness: 0.8 })
-  );
-  tower2.position.set(20, 21 + Y_LANDING, Z_UPPER_BACK - 42);
-  scene.add(tower2);
+  scene.add(buildSurroundings({ zAbutFront, zAbutBack, stepMats, deckMat, wallMat, asphaltMat }));
 
   /* Lighting */
   const hemi = new THREE.HemisphereLight(0xcdd6e0, 0x6d6659, 0.9);
