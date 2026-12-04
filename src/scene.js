@@ -1042,7 +1042,8 @@ export function buildScene() {
     new THREE.BoxGeometry(90, Y_LANDING - M.ROAD_Y, 50),
     pavingMat
   );
-  backMass.position.set(0, (Y_LANDING + M.ROAD_Y) / 2, zAbutBack - 25);
+  // a little below the deck, so the two don't flicker where they overlap
+  backMass.position.set(0, (Y_LANDING + M.ROAD_Y) / 2 - 0.01, zAbutBack - 25);
   backMass.receiveShadow = true;
   scene.add(backMass);
 
@@ -1085,7 +1086,7 @@ export function buildScene() {
     new THREE.BoxGeometry(90, Y_LANDING - M.ROAD_Y, 0.45),
     wallMat
   );
-  abutBack.position.set(0, (Y_LANDING + M.ROAD_Y) / 2, zAbutBack - 0.2);
+  abutBack.position.set(0, (Y_LANDING + M.ROAD_Y) / 2 - 0.018, zAbutBack - 0.2);
   abutBack.receiveShadow = true;
   scene.add(abutBack);
 
@@ -1097,7 +1098,7 @@ export function buildScene() {
   /* The walkway between the two sets — a true bridge deck spanning the
      road, same width as the stairs, with continuous parapet walls */
   const landing = new THREE.Mesh(
-    new THREE.BoxGeometry(M.STAIR_WIDTH + M.LEDGE_THICKNESS * 2, 0.5, M.LANDING_DEPTH),
+    new THREE.BoxGeometry(M.STAIR_WIDTH + M.LEDGE_THICKNESS * 2 - 0.02, 0.5, M.LANDING_DEPTH),
     deckMat
   );
   landing.position.set(0, Y_LANDING - 0.25, Z_STAIRS_A_TOP - M.LANDING_DEPTH / 2);
@@ -1187,7 +1188,7 @@ export function buildScene() {
     // crushed to black while the plaza next to it is in full sun
     emissive: 0x3a3733,
   });
-  const curbSideMats = [curbFaceMat, curbFaceMat, treadMat, concreteMat, concreteMat, concreteMat];
+  const curbSideMats = [curbFaceMat, curbFaceMat, treadMat, concreteMat, concreteMat, curbFaceMat];
   const curbBackMats = [concreteMat, concreteMat, treadMat, concreteMat, curbFaceMat, curbFaceMat];
   for (const side of [-1, 1]) {
     // continuous curb around the brick plaza: one run along the side edge,
@@ -1205,10 +1206,11 @@ export function buildScene() {
     sideRun.castShadow = sideRun.receiveShadow = true;
     scene.add(sideRun);
 
-    const backLen = (curbX + CURB_W / 2) - (halfW + M.LEDGE_THICKNESS - 0.1);
+    // stops at the side run's inner face: overlapping them made the corner flicker
+    const backLen = (curbX - CURB_W / 2) - (halfW + M.LEDGE_THICKNESS - 0.1);
     const backRun = new THREE.Mesh(new THREE.BoxGeometry(backLen, CURB_H, CURB_W), curbBackMats);
     backRun.position.set(
-      side * ((curbX + CURB_W / 2) - backLen / 2),
+      side * ((curbX - CURB_W / 2) - backLen / 2),
       CURB_H / 2,
       curbZ
     );
