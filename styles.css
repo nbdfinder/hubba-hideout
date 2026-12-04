@@ -1,3 +1,18 @@
+/* Served from this site and preloaded in index.html, so text never shows in a
+   stand-in font first. Both files are variable fonts, Latin letters only. */
+@font-face {
+  font-family: "Outfit";
+  src: url("assets/fonts/outfit.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: block;
+}
+@font-face {
+  font-family: "Inter";
+  src: url("assets/fonts/inter.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: block;
+}
+
 :root {
   /* NBD Finder brand tokens */
   --bg-dark: #0f1115;                          /* page background (near-black) */

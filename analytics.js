@@ -1,16 +1,30 @@
 // analytics.js — Google Analytics 4 (G-FW103YN1DX, the same property as
-// nbdfinder.com, so Hubba traffic rolls into the existing account). Because
-// it's a subdomain of nbdfinder.com, GA's cookie sits at the root domain and
-// sessions carry across the two sites automatically — no cross-domain setup.
+// nbdfinder.com). This file is identical on every 3D site: change one, copy it
+// to the others.
 //
 // Opt-in, to match NBD Finder's privacy posture: Consent Mode v2 defaults
 // everything to denied and the gtag.js script is NOT loaded until the visitor
 // clicks Accept. Declining (or ignoring) means zero analytics cookies/requests.
-// The choice is remembered per-origin in localStorage.
+//
+// The choice lives in a cookie on .nbdfinder.com, so one answer covers every 3D
+// site. NBD Finder's consent-manager.js writes the same cookie, so an answer
+// there counts here too. It doesn't work the other way round: NBD Finder also
+// asks about ads and error reports, which this bar doesn't.
 "use strict";
 (function () {
   var GA_ID = "G-FW103YN1DX";
-  var KEY = "hubba_consent_v1"; // "granted" | "denied"
+  var COOKIE = "nbd_analytics"; // "granted" | "denied"
+  var OLD_KEYS = ["hubba_consent_v1", "carlsbad_consent_v1"]; // per-site choices from before the cookie
+
+  function readChoice() {
+    var m = document.cookie.match(/(?:^|; )nbd_analytics=(granted|denied)/);
+    return m ? m[1] : null;
+  }
+  function saveChoice(v) {
+    var shared = /(^|\.)nbdfinder\.com$/.test(location.hostname);
+    document.cookie = COOKIE + "=" + v + "; path=/; max-age=31536000; SameSite=Lax" +
+      (shared ? "; domain=.nbdfinder.com; Secure" : "");
+  }
 
   window.dataLayer = window.dataLayer || [];
   function gtag() { dataLayer.push(arguments); }
@@ -37,10 +51,15 @@
     loadGA();
   }
 
-  var stored = null;
-  try { stored = localStorage.getItem(KEY); } catch (e) {}
-  if (stored === "granted") { grant(); return; }
-  if (stored === "denied") { return; }
+  var choice = readChoice();
+  if (!choice) {
+    try {
+      OLD_KEYS.forEach(function (k) { choice = choice || localStorage.getItem(k); });
+    } catch (e) {}
+    if (choice === "granted" || choice === "denied") saveChoice(choice);
+  }
+  if (choice === "granted") { grant(); return; }
+  if (choice === "denied") { return; }
 
   // first visit — show a small opt-in bar (deferred script, so body exists)
   var bar = document.createElement("div");
@@ -56,12 +75,12 @@
     '<button type="button" id="consent-accept">Accept</button></span>';
   document.body.appendChild(bar);
   document.getElementById("consent-accept").addEventListener("click", function () {
-    try { localStorage.setItem(KEY, "granted"); } catch (e) {}
+    saveChoice("granted");
     grant();
     bar.remove();
   });
   document.getElementById("consent-decline").addEventListener("click", function () {
-    try { localStorage.setItem(KEY, "denied"); } catch (e) {}
+    saveChoice("denied");
     bar.remove();
   });
 })();
