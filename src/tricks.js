@@ -126,6 +126,16 @@ function byId(id) {
 
 function startTween(toPos, toTarget, toFov, toRoll, dur, doneMode, onDone) {
   const { camera, controls } = state.ctx;
+  // A flight that ends up facing the other way would fly past its own aim point
+  // and flip over. Those turn the view round evenly instead, and take longer.
+  const a = controls.target.clone().sub(camera.position), b = toTarget.clone().sub(toPos);
+  let turn = null;
+  if (a.x * b.x + a.z * b.z < 0) {
+    const from = new THREE.Spherical().setFromVector3(a), to = new THREE.Spherical().setFromVector3(b);
+    const dTheta = Math.atan2(Math.sin(to.theta - from.theta), Math.cos(to.theta - from.theta));
+    turn = { from, to, dTheta };
+    dur *= 1.6;
+  }
   state.tween = {
     start: performance.now(),
     dur,
@@ -134,7 +144,7 @@ function startTween(toPos, toTarget, toFov, toRoll, dur, doneMode, onDone) {
     fromFov: camera.fov,
     fromRoll: state.roll || 0,
     toPos, toTarget, toFov, toRoll,
-    doneMode, onDone,
+    doneMode, onDone, turn,
   };
 }
 
@@ -151,7 +161,6 @@ function flyTo(trick) {
     state.saved = {
       pos: camera.position.clone(),
       target: controls.target.clone(),
-      fov: camera.fov,
     };
   }
   hideMatchOverlay();
@@ -188,7 +197,7 @@ function goBack() {
   startTween(
     state.saved.pos,
     state.saved.target,
-    state.saved.fov,
+    state.ctx.freeFov(), // not the saved one: the phone may have been turned
     0,
     1400,
     'free',
@@ -230,7 +239,7 @@ export function initTricks(ctx) {
     const t = byId(params.get('snap'));
     if (t) {
       const { camera, controls } = ctx;
-      state.saved = { pos: camera.position.clone(), target: controls.target.clone(), fov: camera.fov };
+      state.saved = { pos: camera.position.clone(), target: controls.target.clone() };
       controls.enabled = false;
       camera.position.set(...t.match.cameraPos);
       controls.target.set(...t.match.lookAt);
@@ -323,7 +332,16 @@ export function updateTricks() {
   const t = Math.min(1, (performance.now() - tw.start) / tw.dur);
   const k = easeInOut(t);
   camera.position.lerpVectors(tw.fromPos, tw.toPos, k);
-  controls.target.lerpVectors(tw.fromTarget, tw.toTarget, k);
+  if (tw.turn) {
+    const { from, to, dTheta } = tw.turn;
+    controls.target.setFromSphericalCoords(
+      from.radius + (to.radius - from.radius) * k,
+      from.phi + (to.phi - from.phi) * k,
+      from.theta + dTheta * k
+    ).add(camera.position);
+  } else {
+    controls.target.lerpVectors(tw.fromTarget, tw.toTarget, k);
+  }
   camera.fov = tw.fromFov + (tw.toFov - tw.fromFov) * k;
   camera.updateProjectionMatrix();
   camera.lookAt(controls.target);

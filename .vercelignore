@@ -1,2 +1,8 @@
 CLIPS.md
 abd-import.csv
+CLAUDE.md
+README.md
+dev-server.ps1
+.claude/
+*.code-workspace
+src/tune.js

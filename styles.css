@@ -122,6 +122,13 @@ a {
   .brand-wordmark { font-size: 18px; }
 }
 
+/* small phones: keep the name and the back link on one line */
+@media (max-width: 400px) {
+  #brand-bar { gap: 8px; padding-left: 12px; padding-right: 12px; }
+  .brand-wordmark { font-size: clamp(13px, 4.3vw, 17px); letter-spacing: 0.5px; }
+  .brand-backlink { font-size: 11.5px; }
+}
+
 /* ---------- bottom trick bar ---------- */
 
 #trick-bar {
@@ -182,8 +189,9 @@ a {
 }
 
 .trick {
-  flex: 0 0 180px;
-  width: 180px;
+  flex: 0 0 auto;
+  min-width: 180px;   /* grows for long names, so the year is never cut off */
+  max-width: 240px;
   height: 84px;
   display: flex;
   flex-direction: column;
@@ -391,6 +399,22 @@ body.matched #back-btn {
   color: var(--neon-green);
 }
 
+/* ---------- phones held sideways: less chrome, more photo ---------- */
+
+@media (max-height: 480px) {
+  #brand-bar { padding-top: calc(6px + env(safe-area-inset-top)); padding-bottom: 6px; }
+  .brand-wordmark { font-size: 16px; }
+  #back-btn, #info-btn { top: calc(42px + env(safe-area-inset-top)); }
+  #back-btn { left: calc(18px + env(safe-area-inset-left)); }
+  #info-btn { right: calc(18px + env(safe-area-inset-right)); }
+  #trick-bar { padding-top: 10px; padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
+  .trick { height: 58px; max-width: none; padding: 4px 12px; }
+  .t-name { white-space: nowrap; }    /* no room for a second line */
+  .bar-arrow:not([hidden]) { height: 58px; bottom: calc(8px + env(safe-area-inset-bottom)); }
+  .t-meta { margin-top: 0; }
+  .t-photog { margin-top: 0; }
+}
+
 /* ---------- analytics consent bar (opt-in) ---------- */
 
 #consent-bar {
@@ -453,4 +477,8 @@ body.matched #back-btn {
 
 #consent-bar #consent-accept:hover {
   filter: brightness(1.08);
+}
+
+@media (max-height: 480px) {
+  #consent-bar { bottom: calc(84px + env(safe-area-inset-bottom)); }
 }

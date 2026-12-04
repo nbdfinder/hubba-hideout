@@ -12,7 +12,9 @@ import { initHistory } from './history.js';
 // NOTE: tune.js (the match tuner) is intentionally NOT imported at the top.
 // It's a local-only dev tool — see the gated dynamic import below.
 
-// dev: surface uncaught errors on-page (headless screenshots can't read console)
+// dev: show uncaught errors on the page (headless screenshots can't read the console).
+// Localhost only: visitors should never see it
+const onLocalhost = ['localhost', '127.0.0.1'].includes(location.hostname);
 function showError(msg) {
   let el = document.getElementById('err-badge');
   if (!el) {
@@ -26,8 +28,8 @@ function showError(msg) {
   }
   el.textContent += msg + '\n';
 }
-window.addEventListener('error', e => showError(`${e.message} @ ${e.filename}:${e.lineno}`));
-window.addEventListener('unhandledrejection', e => showError(`Promise: ${e.reason}`));
+if (onLocalhost) window.addEventListener('error', e => showError(`${e.message} @ ${e.filename}:${e.lineno}`));
+if (onLocalhost) window.addEventListener('unhandledrejection', e => showError(`Promise: ${e.reason}`));
 
 const canvas = document.getElementById('scene-canvas');
 
@@ -49,8 +51,16 @@ if (new URLSearchParams(location.search).get('notrees')) {
   scene.traverse(o => { if (o.userData.tree) o.visible = false; });
 }
 
+// Free-camera lens: 55° tall, or wider on upright phones so both
+// ledges still fit across the screen
+function freeFov() {
+  const across = Math.tan(THREE.MathUtils.degToRad(40) / 2);
+  const fit = 2 * Math.atan(across * window.innerHeight / window.innerWidth);
+  return Math.max(55, Math.min(80, THREE.MathUtils.radToDeg(fit)));
+}
+
 const camera = new THREE.PerspectiveCamera(
-  55,
+  freeFov(),
   window.innerWidth / window.innerHeight,
   0.1,
   700
@@ -84,11 +94,12 @@ controls.maxDistance = 13;
 
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
+  if (controls.enabled) camera.fov = freeFov();
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
-const ctx = { scene, camera, controls, renderer };
+const ctx = { scene, camera, controls, renderer, freeFov };
 initTricks(ctx);
 initHistory();
 
@@ -96,8 +107,7 @@ initHistory();
 // deployed site (nothing to protect there — no backend/data, and it can't
 // mutate the deploy — it just shouldn't ship). On localhost, ?tune=1 still
 // loads it on demand for re-tuning. This is the no-build equivalent of
-// "drop it from the production bundle".
-const onLocalhost = ['localhost', '127.0.0.1'].includes(location.hostname);
+// "drop it from the production bundle". .vercelignore keeps the file off the site too.
 if (onLocalhost && new URLSearchParams(location.search).get('tune')) {
   import('./tune.js').then(m => m.initTune(ctx)).catch(() => {});
 }
