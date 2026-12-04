@@ -1,18 +1,18 @@
-spot_name,spot_city,spot_state,trick,skater_name,video_url,landed_year,start_ts,source_url
-Hubba Hideout,San Francisco,CA,Crooked Grind,Wade Speyer,https://www.youtube.com/watch?v=C0PX_dw1pZM,1991,2:09,Dogtown - DTS The Video
-Hubba Hideout,San Francisco,CA,Switch 5-0,Fred Gall,https://www.youtube.com/watch?v=7CBVdJsMgrI,1995,2:20,Alien Workshop - Timecode
-Hubba Hideout,San Francisco,CA,Switch 180 5-0,Fred Gall,https://www.youtube.com/watch?v=7CBVdJsMgrI,1997,2:23,Alien Workshop - Timecode
-Hubba Hideout,San Francisco,CA,Switch Crooked Grind,Fred Gall,https://www.youtube.com/watch?v=7CBVdJsMgrI,1997,2:25,Alien Workshop - Timecode
-Hubba Hideout,San Francisco,CA,"Line: Tailslide, Smith Grind",Brian Anderson,https://www.youtube.com/watch?v=lheraFP5H3o,1996,2:18,Sheep - Life of Leisure
-Hubba Hideout,San Francisco,CA,Switch Backside Tailslide,Josh Kalis,https://www.youtube.com/watch?v=Sg5_W_2MIpg,1997,1:10,Alien Workshop - Timecode
-Hubba Hideout,San Francisco,CA,Backside Noseblunt,Eric Koston,https://www.youtube.com/watch?v=ECJ4cUG6U3s,1998,0:53,Chocolate - The Chocolate Tour
-Hubba Hideout,San Francisco,CA,Bluntslide,Brad Staba,https://www.youtube.com/watch?v=fKrAEDGvrqs,,2:27,TransWorld - The Sixth Sense
-Hubba Hideout,San Francisco,CA,Backside Tailslide Shove-it Out,Brian Anderson,https://www.youtube.com/watch?v=fKrAEDGvrqs,1998,2:18,TransWorld - The Sixth Sense
-Hubba Hideout,San Francisco,CA,Backside Smith Backside 180 Out,Brian Anderson,https://www.youtube.com/watch?v=fKrAEDGvrqs,1998,2:20,TransWorld - The Sixth Sense
-Hubba Hideout,San Francisco,CA,Frontside Feeble,Mike Carroll,https://www.youtube.com/watch?v=kdEfJaafJgI,2007,4:52,Lakai - Fully Flared
-Hubba Hideout,San Francisco,CA,Switch Frontside 5-0,Eduardo Craig,https://www.youtube.com/watch?v=DIVeMllbmDA,2007,2:24,City - Crime in the City
-Hubba Hideout,San Francisco,CA,Switch Frontside Tailslide,Eduardo Craig,https://www.youtube.com/watch?v=DIVeMllbmDA,2007,2:27,City - Crime in the City
-Hubba Hideout,San Francisco,CA,Kickflip Backside 50-50,Eduardo Craig,https://www.youtube.com/watch?v=DIVeMllbmDA,2007,2:29,City - Crime in the City
-Hubba Hideout,San Francisco,CA,Switch Frontside Tailslide 270 Out,Eduardo Craig,https://www.youtube.com/watch?v=DIVeMllbmDA,2007,2:33,City - Crime in the City
-Hubba Hideout,San Francisco,CA,Switch Frontside Bluntslide,Eduardo Craig,https://www.youtube.com/watch?v=DIVeMllbmDA,2007,2:37,City - Crime in the City
-Hubba Hideout,San Francisco,CA,"Backside 50-50, 180 Over Gap",Peter Ramondetta,https://www.youtube.com/watch?v=YwE03lPy_b4,2010,3:43,Real - Since Day One
+spot_name,spot_city,spot_state,trick,skater_name,video_url,landed_year,landed_month,landed_day,start_ts,obstacle,source_url
+Hubba Hideout,San Francisco,CA,Crooked Grind,Wade Speyer,https://www.youtube.com/watch?v=C0PX_dw1pZM,1991,,,2:09,,Dogtown - DTS The Video
+Hubba Hideout,San Francisco,CA,Switch 5-0,Fred Gall,https://www.youtube.com/watch?v=7CBVdJsMgrI,1995,,,2:20,,Alien Workshop - Timecode
+Hubba Hideout,San Francisco,CA,Switch 180 5-0,Fred Gall,https://www.youtube.com/watch?v=7CBVdJsMgrI,1997,,,2:23,,Alien Workshop - Timecode
+Hubba Hideout,San Francisco,CA,Switch Crooked Grind,Fred Gall,https://www.youtube.com/watch?v=7CBVdJsMgrI,1997,,,2:25,,Alien Workshop - Timecode
+Hubba Hideout,San Francisco,CA,"Line: Tailslide, Smith Grind",Brian Anderson,https://www.youtube.com/watch?v=lheraFP5H3o,1996,,,2:18,,Sheep - Life of Leisure
+Hubba Hideout,San Francisco,CA,Switch Backside Tailslide,Josh Kalis,https://www.youtube.com/watch?v=Sg5_W_2MIpg,1997,,,1:10,,Alien Workshop - Timecode
+Hubba Hideout,San Francisco,CA,Backside Noseblunt,Eric Koston,https://www.youtube.com/watch?v=ECJ4cUG6U3s,1998,,,0:53,,Chocolate - The Chocolate Tour
+Hubba Hideout,San Francisco,CA,Bluntslide,Brad Staba,https://www.youtube.com/watch?v=fKrAEDGvrqs,,,,2:27,,TransWorld - The Sixth Sense
+Hubba Hideout,San Francisco,CA,Backside Tailslide Shove-it Out,Brian Anderson,https://www.youtube.com/watch?v=fKrAEDGvrqs,1998,,,2:18,,TransWorld - The Sixth Sense
+Hubba Hideout,San Francisco,CA,Backside Smith Backside 180 Out,Brian Anderson,https://www.youtube.com/watch?v=fKrAEDGvrqs,1998,,,2:20,,TransWorld - The Sixth Sense
+Hubba Hideout,San Francisco,CA,Frontside Feeble,Mike Carroll,https://www.youtube.com/watch?v=kdEfJaafJgI,2007,,,4:52,,Lakai - Fully Flared
+Hubba Hideout,San Francisco,CA,Switch Frontside 5-0,Eduardo Craig,https://www.youtube.com/watch?v=DIVeMllbmDA,2007,,,2:24,,City - Crime in the City
+Hubba Hideout,San Francisco,CA,Switch Frontside Tailslide,Eduardo Craig,https://www.youtube.com/watch?v=DIVeMllbmDA,2007,,,2:27,,City - Crime in the City
+Hubba Hideout,San Francisco,CA,Kickflip Backside 50-50,Eduardo Craig,https://www.youtube.com/watch?v=DIVeMllbmDA,2007,,,2:29,,City - Crime in the City
+Hubba Hideout,San Francisco,CA,Switch Frontside Tailslide 270 Out,Eduardo Craig,https://www.youtube.com/watch?v=DIVeMllbmDA,2007,,,2:33,,City - Crime in the City
+Hubba Hideout,San Francisco,CA,Switch Frontside Bluntslide,Eduardo Craig,https://www.youtube.com/watch?v=DIVeMllbmDA,2007,,,2:37,,City - Crime in the City
+Hubba Hideout,San Francisco,CA,"Backside 50-50, 180 Over Gap",Peter Ramondetta,https://www.youtube.com/watch?v=YwE03lPy_b4,2010,,,3:43,,Real - Since Day One
