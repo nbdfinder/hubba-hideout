@@ -1,6 +1,6 @@
 # Video clips for the Hubba ABD list on NBD Finder
 
-Tyler checked the clips on 4 Dec 2026. `abd-import.csv` holds all 17 rows for the bulk import in the NBD Finder admin page (video, start time, year, source). **Not imported yet.**
+Tyler checked the clips on 4 Dec 2026. `abd-import.csv` holds all 17 rows for the bulk import in the NBD Finder admin page (video, start time, year, source). Imported 4 Dec 2026, all 17 rows.
 
 ## The 11 tricks on this site
 
