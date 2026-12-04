@@ -29,4 +29,5 @@ The site owner is Tyler, who works on two computers, so anything worth keeping g
 - **Photographer credit:** credit only. Ads are credited as "Foundation Ad" and so on. `TBD` hides the line.
 - **Trick years: when in doubt, use the release year (Tyler, 4 Dec 2026).**
 - **Video links: original source, not a compilation (Tyler, 4 Dec 2026).** Clips found so far are in `CLIPS.md`.
-- **Parity audit (4 Dec 2026):** this site got the newer sites' phone layout, wider phone lens and smooth turns. Open: whether to shorten the history text.
+- **Parity audit (4 Dec 2026):** this site got the newer sites' phone layout, wider phone lens and smooth turns.
+- **History text:** Claude's draft, approved by Tyler (4 Dec 2026). The name, the skate stoppers, the sand in March 2007 and the demolition are from [Wikipedia](https://en.wikipedia.org/wiki/Hubba_Hideout), which credits the sand to Thrasher's *This Old Ledge* and gives no source for skaters removing the stoppers. Tricks and covers are from `data/tricks.js`. "Built in the mid-1950s" was cut because no source turned up.
