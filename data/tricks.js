@@ -255,8 +255,9 @@ export const TRICKS = [
     id: 'staba-blunt',
     trick: 'Bluntslide',
     skater: 'Brad Staba',
-    year: null,    // not confirmed. The ad announces him turning pro, and a 1997 ad says his boards are out
-    sortYear: 1997,
+    // the ad announces him turning pro. That was 1997, per Kristian Svitak:
+    // https://www.kristiansvitak.com/cleveland-skateboarding
+    year: 1997,
     hubba: 'right',
     enabled: true,
     // solved from points on the stairs and ledges, along with the model. Wide lens,
